@@ -1,28 +1,22 @@
-/* Tokens — blue sidebar / white content */
+/* Tokens — dark navy blue theme (original structure, black → blue) */
 :root {
-  --blue:        #1e3a5f;      /* sidebar and navbar background */
-  --blue-hover:  #264d7a;      /* sidebar link hover */
-  --blue-active: rgba(255,255,255,0.15); /* current-page highlight */
-  --accent:      #1d6fcc;      /* links and interactive on white */
-  --accent-dark: #1558a8;      /* link hover */
+  --bg:          #0d2144;   /* main content — clearly navy blue */
+  --surface:     #122a56;   /* sidebar, navbar, raised surfaces */
+  --code:        #091830;   /* code block — deepest blue */
+  --accent:      #60b4f8;   /* sky-blue links and highlights */
+  --accent-dim:  #3d9ae0;
 
-  --bg:          #ffffff;      /* main content background */
-  --bg-alt:      #f8fafc;      /* subtle off-white (table row alt) */
-  --surface:     #f1f5f9;      /* code block, inline code bg */
+  --pass:        #4ade80;
+  --pass-bg:     rgba(74,222,128,0.09);
+  --block:       #fb7185;
+  --block-bg:    rgba(251,113,133,0.09);
+  --warn:        #fbbf24;
+  --warn-bg:     rgba(251,191,36,0.09);
 
-  --pass:        #16a34a;
-  --pass-bg:     #f0fdf4;
-  --block:       #dc2626;
-  --block-bg:    #fef2f2;
-  --warn:        #d97706;
-  --warn-bg:     #fffbeb;
-
-  --text:        #1a2234;      /* body text on white */
-  --text-light:  #e2e8f0;      /* text on blue sidebar */
-  --muted:       #64748b;      /* secondary text on white */
-  --muted-blue:  #93b4d4;      /* secondary text on blue sidebar */
-  --border:      #e2e8f0;
-  --border-blue: rgba(255,255,255,0.12); /* dividers on blue */
+  --text:        #d4e4f7;   /* slightly blue-tinted white — softer than pure white */
+  --muted:       #7ea8d0;   /* muted blue-grey for secondary text */
+  --border:      #1d3a66;
+  --border-soft: #162e54;
 
   --radius-sm:   3px;
   --radius:      5px;
@@ -42,11 +36,11 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* ── Top navbar — blue ── */
+/* ── Navbar ── */
 .navbar {
-  background: var(--blue) !important;
-  border-bottom: none !important;
-  box-shadow: 0 1px 3px rgba(0,0,0,0.25) !important;
+  background: var(--surface) !important;
+  border-bottom: 1px solid var(--border) !important;
+  box-shadow: none !important;
   padding: 0 1.25rem;
 }
 
@@ -54,88 +48,80 @@ body {
   font-family: var(--font);
   font-weight: 600;
   font-size: 0.95rem;
-  color: #fff !important;
+  color: var(--text) !important;
 }
 
-.navbar-menu { display: none !important; }
+.navbar-menu  { display: none !important; }
 .navbar-burger { display: none !important; }
-.navbar a:hover { color: var(--text-light) !important; opacity: 0.85; }
+.navbar a:hover { color: var(--accent) !important; }
 
-/* GitHub link injected via footer-scripts.hbs */
+/* GitHub link */
 .navbar-source-link {
   display: flex;
   align-items: center;
   gap: 0.4rem;
   font-size: 0.8rem;
-  color: var(--muted-blue) !important;
+  color: var(--muted) !important;
   text-decoration: none;
   padding: 0.25rem 0.5rem;
   border-radius: var(--radius-sm);
   transition: color 0.12s;
 }
-.navbar-source-link:hover { color: #fff !important; }
+.navbar-source-link:hover { color: var(--accent) !important; }
 .navbar-source-link svg { fill: currentColor; flex-shrink: 0; }
 
-/* ── Left sidebar — blue ── */
+/* ── Left sidebar ── */
 .nav-panel-explore,
 .nav-panel,
 aside.nav-panel,
 .nav-container {
-  background: var(--blue) !important;
-  border-right: none !important;
-  box-shadow: 2px 0 6px rgba(0,0,0,0.15) !important;
+  background: var(--surface) !important;
+  border-right: 1px solid var(--border) !important;
 }
 
 .nav-panel-explore .nav-title,
 .nav-panel .nav-title {
-  font-family: var(--font);
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 600;
-  color: var(--muted-blue);
-  letter-spacing: 0.04em;
+  color: var(--muted);
+  letter-spacing: 0.03em;
   padding-top: 1.25rem;
-  text-transform: uppercase;
 }
 
-/* Nav links: white text on blue — high contrast */
 .nav-panel-explore .nav-link,
 .nav-panel .nav-link {
-  color: var(--text-light) !important;
+  color: var(--text) !important;
   font-size: 0.85rem;
   padding: 0.3rem 0.75rem;
   border-radius: var(--radius-sm);
-  transition: background 0.12s;
+  transition: color 0.12s, background 0.12s;
 }
 
 .nav-panel-explore .nav-link:hover,
 .nav-panel .nav-link:hover {
-  background: var(--blue-hover) !important;
-  color: #fff !important;
+  color: var(--accent) !important;
+  background: rgba(255,255,255,0.05) !important;
 }
 
 .nav-panel-explore .nav-item.is-current-page > .nav-link,
 .nav-panel .nav-item.is-current-page > .nav-link {
-  background: var(--blue-active) !important;
-  color: #fff !important;
+  color: var(--accent) !important;
+  background: rgba(96,180,248,0.12) !important;
   font-weight: 500;
 }
 
-/* ── Toolbar / breadcrumbs ── */
+/* ── Toolbar ── */
 .toolbar {
   background: var(--bg) !important;
-  border-bottom: 1px solid var(--border) !important;
+  border-bottom: 1px solid var(--border-soft) !important;
   box-shadow: none !important;
 }
 
 .breadcrumbs a { color: var(--muted) !important; font-size: 0.8rem; }
 .breadcrumbs .current { color: var(--accent) !important; font-size: 0.8rem; }
 
-/* ── Main content — white ── */
-.doc {
-  background: var(--bg);
-  color: var(--text);
-}
-
+/* ── Content ── */
+.doc { background: var(--bg); color: var(--text); }
 .doc p { max-width: 70ch; }
 
 .doc h1, .doc h2, .doc h3, .doc h4 {
@@ -148,47 +134,41 @@ aside.nav-panel,
 
 .doc h1 {
   font-size: 1.65rem;
-  border-bottom: 2px solid var(--blue);
-  padding-bottom: 0.4em;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.5em;
   margin-top: 0;
-  color: var(--blue);
 }
 
-.doc h2 {
-  font-size: 1.15rem;
-  color: var(--blue);
-}
-
+.doc h2 { font-size: 1.15rem; color: var(--accent); }
 .doc h3 { font-size: 0.95rem; color: var(--muted); }
 
 .doc a { color: var(--accent); text-decoration: none; }
-.doc a:hover { color: var(--accent-dark); text-decoration: underline; text-underline-offset: 2px; }
+.doc a:hover { text-decoration: underline; text-underline-offset: 2px; }
 
 /* ── Inline code ── */
 .doc code {
   font-family: var(--mono);
   font-size: 0.82em;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-soft);
   border-radius: var(--radius-sm);
   padding: 1px 5px;
-  color: var(--blue);
+  color: var(--text);
 }
 
-/* ── Code blocks — dark on white page ── */
+/* ── Code blocks ── */
 .doc pre {
-  background: #1a2234 !important;
-  border: none !important;
+  background: var(--code) !important;
+  border: 1px solid var(--border) !important;
   border-radius: var(--radius) !important;
   padding: 1.1em 1.25em !important;
   overflow-x: auto;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.15);
 }
 
 .doc pre code {
   font-family: var(--mono);
   font-size: 0.83em;
-  color: #b0cce0;
+  color: #a8c8e8;
   background: transparent;
   border: none;
   padding: 0;
@@ -205,8 +185,8 @@ aside.nav-panel,
 /* ── Admonitions ── */
 .doc .admonitionblock {
   border-radius: var(--radius);
-  border: 1px solid var(--border);
-  border-left-width: 4px;
+  border: 1px solid var(--border-soft);
+  border-left-width: 3px;
   margin: 1.4em 0;
   overflow: hidden;
 }
@@ -215,7 +195,7 @@ aside.nav-panel,
   padding: 0.9em 1em;
   font-family: var(--mono);
   font-size: 0.72em;
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: 0.03em;
   white-space: nowrap;
   vertical-align: top;
@@ -228,11 +208,11 @@ aside.nav-panel,
   vertical-align: top;
 }
 
-.doc .admonitionblock.note   { background: #eff6ff; border-left-color: #2563eb; }
-.doc .admonitionblock.note   td.icon { color: #2563eb; }
-.doc .admonitionblock.tip    { background: var(--pass-bg); border-left-color: var(--pass); }
+.doc .admonitionblock.note   { background: rgba(96,180,248,0.07); border-left-color: var(--accent); }
+.doc .admonitionblock.note   td.icon { color: var(--accent); }
+.doc .admonitionblock.tip    { background: var(--pass-bg);  border-left-color: var(--pass); }
 .doc .admonitionblock.tip    td.icon { color: var(--pass); }
-.doc .admonitionblock.warning{ background: var(--warn-bg); border-left-color: var(--warn); }
+.doc .admonitionblock.warning{ background: var(--warn-bg);  border-left-color: var(--warn); }
 .doc .admonitionblock.warning td.icon { color: var(--warn); }
 .doc .admonitionblock.caution{ background: var(--block-bg); border-left-color: var(--block); }
 .doc .admonitionblock.caution td.icon { color: var(--block); }
@@ -243,28 +223,26 @@ aside.nav-panel,
   border-collapse: collapse;
   font-size: 0.88rem;
   margin: 1.2em 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  overflow: hidden;
 }
 
 .doc table thead th {
-  background: var(--blue);
-  color: #fff;
+  background: var(--surface);
+  color: var(--text);
   font-weight: 600;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   padding: 0.6em 0.9em;
+  border-bottom: 1px solid var(--accent);
   text-align: left;
 }
 
-.doc table tbody tr:nth-child(even) { background: var(--bg-alt); }
-.doc table tbody tr { border-bottom: 1px solid var(--border); }
+.doc table tbody tr { border-bottom: 1px solid var(--border-soft); }
+.doc table tbody tr:hover { background: rgba(255,255,255,0.03); }
 .doc table td { padding: 0.5em 0.9em; color: var(--text); vertical-align: top; }
 
 /* ── TOC ── */
 .toc-menu {
   background: var(--bg) !important;
-  border-left: 1px solid var(--border) !important;
+  border-left: 1px solid var(--border-soft) !important;
 }
 .toc-menu .toc-link { color: var(--muted) !important; font-size: 0.8rem; }
 .toc-menu .toc-link:hover,
@@ -272,9 +250,9 @@ aside.nav-panel,
 
 /* ── Footer ── */
 .footer {
-  background: var(--blue) !important;
-  border-top: none !important;
-  color: var(--muted-blue) !important;
+  background: var(--surface) !important;
+  border-top: 1px solid var(--border) !important;
+  color: var(--muted) !important;
   font-size: 0.8rem;
 }
 
@@ -282,7 +260,7 @@ aside.nav-panel,
 ::-webkit-scrollbar { width: 5px; height: 5px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: var(--blue); }
+::-webkit-scrollbar-thumb:hover { background: var(--accent-dim); }
 
 /* ── Accessibility ── */
 :focus-visible {
