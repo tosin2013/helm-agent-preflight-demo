@@ -1,206 +1,329 @@
-/* helm-agent-preflight-demo — supplemental theme
-   Palette mirrors the Marp presentation dark theme */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
 
-@import url('https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;600;700&family=Red+Hat+Text:wght@400;500&family=Red+Hat+Mono&display=swap');
-
+/* ── Token system ── */
 :root {
-  --color-bg:          #0f1117;
-  --color-bg-alt:      #1a1a2e;
-  --color-bg-nav:      #0f3460;
-  --color-bg-code:     #1e1e2e;
-  --color-accent:      #e94560;
-  --color-accent-soft: #a8dadc;
-  --color-text:        #dde1e7;
-  --color-text-muted:  #8b929a;
-  --color-border:      #2a2a3e;
-  --color-pass:        #4caf50;
-  --color-block:       #e94560;
-  --font-body:         'Red Hat Text', 'Liberation Sans', sans-serif;
-  --font-heading:      'Red Hat Display', 'Liberation Sans', sans-serif;
-  --font-mono:         'Red Hat Mono', 'Liberation Mono', monospace;
+  --bg:          #0f1319;
+  --bg-nav:      #161d26;
+  --bg-code:     #0a0d10;
+  --bg-raised:   #19222d;
+
+  --accent:      #5ba3c8;
+  --accent-dim:  #3d7a9c;
+
+  --pass:        #52c47a;
+  --pass-bg:     rgba(82,196,122,0.08);
+  --block:       #e05c5c;
+  --block-bg:    rgba(224,92,92,0.08);
+  --warn:        #d4a84b;
+  --warn-bg:     rgba(212,168,75,0.08);
+
+  --text:        #dce5ed;
+  --text-muted:  #7c8ea0;
+  --border:      #1f2a35;
+  --border-soft: #192028;
+
+  --font-body: 'IBM Plex Sans', 'Liberation Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', 'Liberation Mono', monospace;
+
+  --radius: 4px;
 }
 
-/* ── Global ── */
+/* ── Reset & base ── */
+*, *::before, *::after { box-sizing: border-box; }
+
 body {
-  background: var(--color-bg);
-  color: var(--color-text);
+  background: var(--bg);
+  color: var(--text);
   font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* ── Navigation bar ── */
+/* ── Navbar ── */
 .navbar {
-  background: var(--color-bg-nav) !important;
-  border-bottom: 2px solid var(--color-accent);
+  background: var(--bg-nav) !important;
+  border-bottom: 1px solid var(--border) !important;
+  box-shadow: none !important;
 }
 
 .navbar .navbar-brand {
-  color: #fff !important;
-  font-family: var(--font-heading);
-  font-weight: 700;
-  font-size: 1.1rem;
-  letter-spacing: 0.01em;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--text) !important;
+  letter-spacing: 0;
 }
 
-.navbar a { color: var(--color-accent-soft) !important; }
-.navbar a:hover { color: #fff !important; }
+.navbar a,
+.navbar-menu a {
+  color: var(--text-muted) !important;
+  font-size: 0.875rem;
+}
+.navbar a:hover { color: var(--accent) !important; }
 
 /* ── Side navigation ── */
 .nav-panel-explore {
-  background: var(--color-bg-alt) !important;
-  border-right: 1px solid var(--color-border);
+  background: var(--bg-nav) !important;
+  border-right: 1px solid var(--border) !important;
 }
 
 .nav-panel-explore .nav-title {
-  color: var(--color-accent-soft);
-  font-family: var(--font-heading);
+  font-family: var(--font-body);
   font-weight: 600;
-  text-transform: uppercase;
-  font-size: 0.72rem;
-  letter-spacing: 0.08em;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
+  text-transform: none;
+  padding-top: 1.25rem;
 }
 
 .nav-panel-explore .nav-link {
-  color: var(--color-text) !important;
-  font-size: 0.88rem;
+  color: var(--text-muted) !important;
+  font-size: 0.85rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: var(--radius);
+  transition: color 0.15s, background 0.15s;
 }
 
-.nav-panel-explore .nav-link:hover,
-.nav-panel-explore .nav-link.is-current-page {
-  color: var(--color-accent-soft) !important;
-  background: rgba(168, 218, 220, 0.08) !important;
-  border-radius: 4px;
+.nav-panel-explore .nav-link:hover {
+  color: var(--text) !important;
+  background: rgba(255,255,255,0.04) !important;
 }
 
 .nav-panel-explore .nav-item.is-current-page > .nav-link {
-  color: var(--color-accent) !important;
-  font-weight: 600;
+  color: var(--accent) !important;
+  background: rgba(91,163,200,0.1) !important;
+  font-weight: 500;
 }
 
-/* ── Main content area ── */
+/* ── Toolbar / breadcrumbs ── */
+.toolbar {
+  background: var(--bg) !important;
+  border-bottom: 1px solid var(--border-soft) !important;
+  box-shadow: none !important;
+}
+
+.breadcrumbs a { color: var(--text-muted) !important; font-size: 0.8rem; }
+.breadcrumbs .current { color: var(--accent) !important; font-size: 0.8rem; }
+
+/* ── Content ── */
 .doc {
-  background: var(--color-bg);
-  color: var(--color-text);
+  background: var(--bg);
+  color: var(--text);
+  max-width: 72ch;
 }
 
+/* headings — weight does the work, no color theatrics */
 .doc h1, .doc h2, .doc h3, .doc h4 {
-  font-family: var(--font-heading);
-  color: #fff;
+  font-family: var(--font-body);
+  font-weight: 600;
+  line-height: 1.25;
+  margin-top: 2em;
 }
 
 .doc h1 {
-  color: var(--color-accent);
-  border-bottom: 2px solid var(--color-border);
-  padding-bottom: 0.4em;
+  font-size: 1.75rem;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.5em;
 }
 
-.doc h2 { color: var(--color-accent-soft); }
+.doc h2 {
+  font-size: 1.2rem;
+  color: var(--text);
+}
+
+.doc h3 {
+  font-size: 1rem;
+  color: var(--text-muted);
+}
+
+.doc p { max-width: 68ch; }
 
 .doc a {
-  color: var(--color-accent-soft);
+  color: var(--accent);
   text-decoration: none;
 }
 .doc a:hover {
-  color: var(--color-accent);
   text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
-/* ── Code blocks ── */
-.doc pre {
-  background: var(--color-bg-code) !important;
-  border: 1px solid var(--color-border);
-  border-radius: 6px;
-}
-
+/* ── Inline code ── */
 .doc code {
   font-family: var(--font-mono);
-  font-size: 0.85em;
-  background: var(--color-bg-code);
-  border-radius: 3px;
+  font-size: 0.82em;
+  background: var(--bg-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   padding: 1px 5px;
-  color: var(--color-accent-soft);
+  color: var(--text);
+}
+
+/* ── Code blocks — the terminal zone ── */
+.doc pre {
+  background: var(--bg-code) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--radius) !important;
+  padding: 1.1em 1.25em !important;
+  overflow-x: auto;
+  position: relative;
 }
 
 .doc pre code {
-  color: #cdd6f4;
+  font-family: var(--font-mono);
+  font-size: 0.83em;
+  color: #b8cfe0;
   background: transparent;
+  border: none;
   padding: 0;
+  line-height: 1.6;
 }
 
-/* ── Admonition blocks ── */
+/* language label on code blocks */
+.doc .listingblock .title {
+  font-family: var(--font-mono);
+  font-size: 0.72em;
+  color: var(--text-muted);
+  margin-bottom: 0.4em;
+}
+
+/* ── Verdict state blocks — the visual centrepiece ── */
+/* These target the content of admonition-style callouts referencing verdicts */
 .doc .admonitionblock {
-  border-radius: 6px;
-  border-left: 4px solid;
-  margin: 1.2em 0;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  border-left-width: 3px;
+  margin: 1.4em 0;
+  overflow: hidden;
 }
-.doc .admonitionblock.note   { border-color: var(--color-accent-soft); background: rgba(168,218,220,0.07); }
-.doc .admonitionblock.tip    { border-color: var(--color-pass); background: rgba(76,175,80,0.07); }
-.doc .admonitionblock.warning{ border-color: #ff9800; background: rgba(255,152,0,0.07); }
-.doc .admonitionblock.caution{ border-color: var(--color-accent); background: rgba(233,69,96,0.07); }
 
-.doc .admonitionblock td.icon { color: var(--color-accent-soft); }
-.doc .admonitionblock td.content { color: var(--color-text); }
+.doc .admonitionblock td.icon {
+  padding: 0.9em 1em;
+  font-family: var(--font-mono);
+  font-size: 0.72em;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+.doc .admonitionblock td.content {
+  padding: 0.9em 1em;
+  font-size: 0.9em;
+  color: var(--text);
+  vertical-align: top;
+}
+
+/* NOTE */
+.doc .admonitionblock.note {
+  background: rgba(91,163,200,0.06);
+  border-left-color: var(--accent);
+}
+.doc .admonitionblock.note td.icon { color: var(--accent); }
+
+/* TIP → PASS state */
+.doc .admonitionblock.tip {
+  background: var(--pass-bg);
+  border-left-color: var(--pass);
+}
+.doc .admonitionblock.tip td.icon { color: var(--pass); }
+
+/* WARNING */
+.doc .admonitionblock.warning {
+  background: var(--warn-bg);
+  border-left-color: var(--warn);
+}
+.doc .admonitionblock.warning td.icon { color: var(--warn); }
+
+/* CAUTION → BLOCK state */
+.doc .admonitionblock.caution {
+  background: var(--block-bg);
+  border-left-color: var(--block);
+}
+.doc .admonitionblock.caution td.icon { color: var(--block); }
 
 /* ── Tables ── */
 .doc table {
   width: 100%;
   border-collapse: collapse;
-  margin: 1em 0;
+  font-size: 0.88rem;
+  margin: 1.2em 0;
 }
+
 .doc table thead th {
-  background: var(--color-bg-nav);
-  color: var(--color-accent-soft);
-  font-family: var(--font-heading);
-  font-weight: 600;
-  padding: 0.6em 0.8em;
-  border-bottom: 2px solid var(--color-accent);
+  background: var(--bg-nav);
+  color: var(--text-muted);
+  font-weight: 500;
+  font-size: 0.75rem;
+  letter-spacing: 0.02em;
+  padding: 0.6em 0.9em;
+  border-bottom: 1px solid var(--border);
   text-align: left;
 }
-.doc table tbody tr:nth-child(even) {
-  background: rgba(255,255,255,0.03);
+
+.doc table tbody tr {
+  border-bottom: 1px solid var(--border-soft);
 }
+
+.doc table tbody tr:hover {
+  background: rgba(255,255,255,0.02);
+}
+
 .doc table td {
-  border-bottom: 1px solid var(--color-border);
-  padding: 0.5em 0.8em;
-  color: var(--color-text);
+  padding: 0.5em 0.9em;
+  color: var(--text);
+  vertical-align: top;
 }
 
-/* ── Verdict badges — inline code for BLOCK / PASS ── */
-.doc code:is([class*="BLOCK"]),
-.doc .literal:contains("BLOCK") {
-  color: var(--color-block);
-  font-weight: 700;
-}
-.doc code:is([class*="PASS"]) {
-  color: var(--color-pass);
-  font-weight: 700;
+/* ── Callout numbers inside code ── */
+.doc .conum[data-value] {
+  background: var(--accent-dim);
+  color: #fff;
+  border-radius: 50%;
+  font-family: var(--font-body);
+  font-size: 0.72em;
 }
 
-/* ── Breadcrumbs and toolbar ── */
-.toolbar {
-  background: var(--color-bg-alt) !important;
-  border-bottom: 1px solid var(--color-border);
-}
-.breadcrumbs a { color: var(--color-text-muted) !important; }
-.breadcrumbs .current { color: var(--color-accent-soft) !important; }
-
-/* ── TOC (right sidebar) ── */
+/* ── TOC sidebar ── */
 .toc-menu {
-  background: var(--color-bg-alt);
-  border-left: 1px solid var(--color-border);
+  background: var(--bg) !important;
+  border-left: 1px solid var(--border-soft) !important;
 }
-.toc-menu .toc-link { color: var(--color-text-muted) !important; }
+
+.toc-menu .toc-link {
+  color: var(--text-muted) !important;
+  font-size: 0.8rem;
+}
+
 .toc-menu .toc-link:hover,
-.toc-menu .toc-link.is-active { color: var(--color-accent-soft) !important; }
+.toc-menu .toc-link.is-active {
+  color: var(--accent) !important;
+}
 
 /* ── Footer ── */
 .footer {
-  background: var(--color-bg-nav) !important;
-  border-top: 1px solid var(--color-border);
-  color: var(--color-text-muted) !important;
+  background: var(--bg-nav) !important;
+  border-top: 1px solid var(--border) !important;
+  color: var(--text-muted) !important;
+  font-size: 0.8rem;
 }
 
-/* ── Scrollbar (Webkit) ── */
-::-webkit-scrollbar { width: 6px; }
-::-webkit-scrollbar-track { background: var(--color-bg); }
-::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: var(--color-accent); }
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--accent-dim); }
+
+/* ── Reduced motion ── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ── Focus rings ── */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius);
+}
