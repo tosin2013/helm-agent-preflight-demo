@@ -73,61 +73,64 @@ body {
 .navbar-source-link:hover { color: var(--accent) !important; }
 .navbar-source-link svg { fill: currentColor; flex-shrink: 0; }
 
-/* ── Left sidebar — exact values from design feedback ── */
+/* ── Left sidebar ── */
 .nav-panel-explore,
 .nav-panel,
 aside.nav-panel,
 .nav-container {
-  background: var(--sidebar) !important;
-  border-right: 1px solid var(--sidebar-bdr) !important;
+  background: #132840 !important;                        /* one step above content, not a harsh panel */
+  border-right: 1px solid rgba(255,255,255,0.06) !important; /* seam, not a wall */
 }
 
-/* Group headings (Run the demo / Present the demo / Reference) */
+/* Group headings — structural mid-blue, sentence case, quiet */
 .nav-panel-explore .nav-title,
 .nav-panel .nav-title {
-  font-size: 0.68rem;
-  font-weight: 700;
-  color: var(--text-bright);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  padding: 1.25rem 0.75rem 0.3rem;
-}
-
-/* Nav links: #CBD5E1 on #10243D — high contrast */
-.nav-panel-explore .nav-link,
-.nav-panel .nav-link {
-  color: var(--text) !important;
-  font-size: 0.84rem;
-  padding: 0.3rem 0.75rem;
-  border-radius: 0;
-  border-left: 3px solid transparent;
-  transition: color 0.1s, background 0.1s;
+  font-family: var(--font);
+  font-size: 11px;
+  font-weight: 500;
+  color: #4a7fa8;                /* mid-blue: reads as config section header */
+  letter-spacing: 0;             /* no tracking — avoids website-menu feel */
+  text-transform: none;          /* sentence case */
+  padding: 24px 14px 6px 14px;
   display: block;
 }
 
-.nav-panel-explore .nav-link:hover,
-.nav-panel .nav-link:hover {
-  color: var(--text-bright) !important;
-  background: rgba(255,255,255,0.06) !important;
+/* Nav links at rest */
+.nav-panel-explore .nav-link,
+.nav-panel .nav-link {
+  font-family: var(--font);
+  font-size: 13.5px;
+  color: #9bbdd8 !important;     /* readable but quiet */
+  padding: 7px 14px;
+  display: block;
+  border-left: 2px solid transparent;
+  border-radius: 0;              /* no pill — tool-precise */
+  transition: color 0.1s, background 0.1s;
+  line-height: 1.4;
 }
 
-/* Active page: #1D3D63 background, bright text, 3px blue left border */
+/* Hover */
+.nav-panel-explore .nav-link:hover,
+.nav-panel .nav-link:hover {
+  color: #d6e8f5 !important;
+  background: rgba(255,255,255,0.04) !important;
+}
+
+/* Active — flush full-width, 2px left line, no radius */
 .nav-panel-explore .nav-item.is-current-page > .nav-link,
 .nav-panel .nav-item.is-current-page > .nav-link {
-  background: var(--active-bg) !important;
-  color: var(--text-bright) !important;
-  border-left-color: var(--accent) !important;
+  background: rgba(96,180,248,0.08) !important;
+  color: #e4eef5 !important;
+  border-left-color: #60b4f8 !important;
   font-weight: 500;
 }
 
-/* Version selector and home icon — brighten to match palette */
+/* Version selector and home icon — match the mid-blue */
 .nav-panel-explore .version-menu-toggle,
 .nav-panel .version-menu-toggle,
-.home-link {
-  color: var(--text) !important;
-}
+.home-link { color: #9bbdd8 !important; }
 .nav-panel-explore .version-menu-toggle:hover,
-.home-link:hover { color: var(--text-bright) !important; }
+.home-link:hover { color: #d6e8f5 !important; }
 
 /* ── Toolbar ── */
 .toolbar {
