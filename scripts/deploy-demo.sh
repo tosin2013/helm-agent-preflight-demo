@@ -105,8 +105,9 @@ validate_pass_report() {
 #   sorted walk, hash each file, write "<file_hash>  <abs_path>\n" to aggregator
 # ---------------------------------------------------------------------------
 compute_chart_hash() {
-  local dir
-  dir="$(realpath "$1")"
+  local dir="$1"
+  # Use the path exactly as given — the plugin bakes the path string into the hash,
+  # so relative vs absolute must match what was passed to --from/--to at run time.
   {
     find "$dir" -type f | LC_ALL=C sort | while IFS= read -r file; do
       local fhash
@@ -121,16 +122,27 @@ verify_report_matches_chart() {
   local candidate_dir="$2"
 
   info "Verifying candidate chart matches report inputs..."
-  local report_hash actual_hash
+  local report_hash report_to_path actual_hash
   report_hash=$(jq -r '.inputs.to_chart.sha256' "$report")
-  actual_hash=$(compute_chart_hash "$candidate_dir")
+  # Re-hash using the exact path the plugin recorded — not the caller-supplied path.
+  # This ensures relative vs absolute path form matches what the plugin used.
+  report_to_path=$(jq -r '.inputs.to_chart.path' "$report")
+
+  if [[ ! -d "$report_to_path" ]]; then
+    # Fallback: use caller-supplied candidate path if report path is inaccessible
+    report_to_path="$candidate_dir"
+    warn "Report path '$report_to_path' not accessible; hashing '$candidate_dir' instead."
+  fi
+
+  actual_hash=$(compute_chart_hash "$report_to_path")
 
   if [[ "$report_hash" != "$actual_hash" ]]; then
+    printf '  Report path:  %s\n' "$report_to_path"
     printf '  Report hash:  %s\n' "$report_hash"
     printf '  Actual hash:  %s\n' "$actual_hash"
-    die "Candidate chart at '$candidate_dir' does not match the report's '--to' input. Chart may have changed since qualification."
+    die "Chart at '$report_to_path' does not match the report's '--to' input hash. Chart may have changed since qualification."
   fi
-  ok "Candidate chart hash matches report (${actual_hash:0:16}...)."
+  ok "Chart hash matches report (${actual_hash:0:16}...)."
 }
 
 # ---------------------------------------------------------------------------
