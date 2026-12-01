@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Pandion — helm-agent-preflight">
+  <title>Pandion</title>
+  <desc>Osprey mascot for helm-agent-preflight security qualification tool</desc>
+
+  <!-- Hexagon background (flat-top) -->
+  <polygon points="97,50 73.5,91 26.5,91 3,50 26.5,9 73.5,9" fill="#082033"/>
+
+  <!-- Head: white chest plumage oval -->
+  <ellipse cx="50" cy="54" rx="21" ry="23" fill="#E2EAF2"/>
+
+  <!-- Dark cap: upper arc of head -->
+  <path d="M 29 54 A 21 23 0 0 1 71 54 L 71 47 A 21 17 0 0 0 29 47 Z" fill="#1A3852"/>
+
+  <!-- Mask stripe: the osprey's defining feature — dark horizontal band through eye -->
+  <path d="M 29 51 Q 27 55 29 58 L 70 58 Q 73 55 70 51 Z" fill="#1A3852"/>
+
+  <!-- Amber eye — primary focal point -->
+  <circle cx="51" cy="54" r="5.5" fill="#C97B0A"/>
+  <!-- Pupil -->
+  <circle cx="52" cy="54.5" r="2.3" fill="#04111E"/>
+  <!-- Catchlight -->
+  <circle cx="50" cy="52.5" r="1.1" fill="#E2EAF2" opacity="0.55"/>
+
+  <!-- Beak: downward-hooked, right side -->
+  <path d="M 67 52 L 78 55 L 73 61 Q 67 59 67 55 Z" fill="#1A3852"/>
+
+  <!-- White cheek patch below mask (ospreys have a white throat) -->
+  <path d="M 29 58 Q 29 68 50 70 Q 65 70 70 58 Z" fill="#E2EAF2"/>
+
+  <!-- Helm wheel: partial — three spokes, bottom of hex -->
+  <g stroke="#789BB8" stroke-linecap="round" fill="none">
+    <circle cx="50" cy="81" r="5.5" stroke-width="1.4"/>
+    <circle cx="50" cy="81" r="1.5" stroke-width="1.4"/>
+    <line x1="50" y1="75.5" x2="50" y2="79.5" stroke-width="1.4"/>
+    <line x1="50" y1="82.5" x2="50" y2="86.5" stroke-width="1.4"/>
+    <line x1="44.6" y1="77" x2="46.3" y2="80.3" stroke-width="1.4"/>
+    <line x1="53.7" y1="81.7" x2="55.4" y2="85" stroke-width="1.4"/>
+    <line x1="55.4" y1="77" x2="53.7" y2="80.3" stroke-width="1.4"/>
+    <line x1="46.3" y1="81.7" x2="44.6" y2="85" stroke-width="1.4"/>
+  </g>
+</svg>
