@@ -1,0 +1,206 @@
+/* helm-agent-preflight-demo — supplemental theme
+   Palette mirrors the Marp presentation dark theme */
+
+@import url('https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@400;600;700&family=Red+Hat+Text:wght@400;500&family=Red+Hat+Mono&display=swap');
+
+:root {
+  --color-bg:          #0f1117;
+  --color-bg-alt:      #1a1a2e;
+  --color-bg-nav:      #0f3460;
+  --color-bg-code:     #1e1e2e;
+  --color-accent:      #e94560;
+  --color-accent-soft: #a8dadc;
+  --color-text:        #dde1e7;
+  --color-text-muted:  #8b929a;
+  --color-border:      #2a2a3e;
+  --color-pass:        #4caf50;
+  --color-block:       #e94560;
+  --font-body:         'Red Hat Text', 'Liberation Sans', sans-serif;
+  --font-heading:      'Red Hat Display', 'Liberation Sans', sans-serif;
+  --font-mono:         'Red Hat Mono', 'Liberation Mono', monospace;
+}
+
+/* ── Global ── */
+body {
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-body);
+}
+
+/* ── Navigation bar ── */
+.navbar {
+  background: var(--color-bg-nav) !important;
+  border-bottom: 2px solid var(--color-accent);
+}
+
+.navbar .navbar-brand {
+  color: #fff !important;
+  font-family: var(--font-heading);
+  font-weight: 700;
+  font-size: 1.1rem;
+  letter-spacing: 0.01em;
+}
+
+.navbar a { color: var(--color-accent-soft) !important; }
+.navbar a:hover { color: #fff !important; }
+
+/* ── Side navigation ── */
+.nav-panel-explore {
+  background: var(--color-bg-alt) !important;
+  border-right: 1px solid var(--color-border);
+}
+
+.nav-panel-explore .nav-title {
+  color: var(--color-accent-soft);
+  font-family: var(--font-heading);
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+}
+
+.nav-panel-explore .nav-link {
+  color: var(--color-text) !important;
+  font-size: 0.88rem;
+}
+
+.nav-panel-explore .nav-link:hover,
+.nav-panel-explore .nav-link.is-current-page {
+  color: var(--color-accent-soft) !important;
+  background: rgba(168, 218, 220, 0.08) !important;
+  border-radius: 4px;
+}
+
+.nav-panel-explore .nav-item.is-current-page > .nav-link {
+  color: var(--color-accent) !important;
+  font-weight: 600;
+}
+
+/* ── Main content area ── */
+.doc {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.doc h1, .doc h2, .doc h3, .doc h4 {
+  font-family: var(--font-heading);
+  color: #fff;
+}
+
+.doc h1 {
+  color: var(--color-accent);
+  border-bottom: 2px solid var(--color-border);
+  padding-bottom: 0.4em;
+}
+
+.doc h2 { color: var(--color-accent-soft); }
+
+.doc a {
+  color: var(--color-accent-soft);
+  text-decoration: none;
+}
+.doc a:hover {
+  color: var(--color-accent);
+  text-decoration: underline;
+}
+
+/* ── Code blocks ── */
+.doc pre {
+  background: var(--color-bg-code) !important;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+}
+
+.doc code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--color-bg-code);
+  border-radius: 3px;
+  padding: 1px 5px;
+  color: var(--color-accent-soft);
+}
+
+.doc pre code {
+  color: #cdd6f4;
+  background: transparent;
+  padding: 0;
+}
+
+/* ── Admonition blocks ── */
+.doc .admonitionblock {
+  border-radius: 6px;
+  border-left: 4px solid;
+  margin: 1.2em 0;
+}
+.doc .admonitionblock.note   { border-color: var(--color-accent-soft); background: rgba(168,218,220,0.07); }
+.doc .admonitionblock.tip    { border-color: var(--color-pass); background: rgba(76,175,80,0.07); }
+.doc .admonitionblock.warning{ border-color: #ff9800; background: rgba(255,152,0,0.07); }
+.doc .admonitionblock.caution{ border-color: var(--color-accent); background: rgba(233,69,96,0.07); }
+
+.doc .admonitionblock td.icon { color: var(--color-accent-soft); }
+.doc .admonitionblock td.content { color: var(--color-text); }
+
+/* ── Tables ── */
+.doc table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1em 0;
+}
+.doc table thead th {
+  background: var(--color-bg-nav);
+  color: var(--color-accent-soft);
+  font-family: var(--font-heading);
+  font-weight: 600;
+  padding: 0.6em 0.8em;
+  border-bottom: 2px solid var(--color-accent);
+  text-align: left;
+}
+.doc table tbody tr:nth-child(even) {
+  background: rgba(255,255,255,0.03);
+}
+.doc table td {
+  border-bottom: 1px solid var(--color-border);
+  padding: 0.5em 0.8em;
+  color: var(--color-text);
+}
+
+/* ── Verdict badges — inline code for BLOCK / PASS ── */
+.doc code:is([class*="BLOCK"]),
+.doc .literal:contains("BLOCK") {
+  color: var(--color-block);
+  font-weight: 700;
+}
+.doc code:is([class*="PASS"]) {
+  color: var(--color-pass);
+  font-weight: 700;
+}
+
+/* ── Breadcrumbs and toolbar ── */
+.toolbar {
+  background: var(--color-bg-alt) !important;
+  border-bottom: 1px solid var(--color-border);
+}
+.breadcrumbs a { color: var(--color-text-muted) !important; }
+.breadcrumbs .current { color: var(--color-accent-soft) !important; }
+
+/* ── TOC (right sidebar) ── */
+.toc-menu {
+  background: var(--color-bg-alt);
+  border-left: 1px solid var(--color-border);
+}
+.toc-menu .toc-link { color: var(--color-text-muted) !important; }
+.toc-menu .toc-link:hover,
+.toc-menu .toc-link.is-active { color: var(--color-accent-soft) !important; }
+
+/* ── Footer ── */
+.footer {
+  background: var(--color-bg-nav) !important;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-muted) !important;
+}
+
+/* ── Scrollbar (Webkit) ── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--color-bg); }
+::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-accent); }
