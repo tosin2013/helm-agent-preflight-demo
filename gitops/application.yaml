@@ -1,0 +1,17 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: preflight-worker
+  namespace: openshift-gitops
+spec:
+  project: preflight-demo
+  source:
+    repoURL: https://github.com/tosin2013/helm-agent-preflight-demo.git
+    targetRevision: REPLACE_WITH_FULL_DEMO_COMMIT_SHA
+    path: charts/worker
+    helm:
+      releaseName: preflight-worker
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: preflight-gitops-demo
+  syncPolicy: {}

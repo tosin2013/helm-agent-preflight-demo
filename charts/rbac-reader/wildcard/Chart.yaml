@@ -1,0 +1,6 @@
+apiVersion: v2
+name: rbac-reader
+description: Demo RBAC reader chart — wildcard candidate (triggers RBAC-001, RBAC-002)
+type: application
+version: 2.0.0
+appVersion: "1.0.0"

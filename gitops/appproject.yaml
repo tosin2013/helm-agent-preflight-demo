@@ -1,0 +1,13 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: preflight-demo
+  namespace: openshift-gitops
+spec:
+  description: Scoped project for helm-agent-preflight demo
+  sourceRepos:
+    - https://github.com/tosin2013/helm-agent-preflight-demo.git
+  destinations:
+    - namespace: preflight-gitops-demo
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist: []
