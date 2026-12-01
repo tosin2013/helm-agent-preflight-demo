@@ -114,8 +114,9 @@ aside.nav,
   letter-spacing: 0;
 }
 
-/* Hide the toggle button on group items (they auto-expand) */
+/* Force groups to stay expanded — hide the toggle button */
 .nav-panel-menu .nav-item-toggle { display: none !important; }
+.nav-panel-menu .nav-item[data-depth="0"] > .nav-list { display: block !important; }
 
 /* Nav links — depth-1 items */
 .nav-panel-menu .nav-link {
@@ -129,6 +130,7 @@ aside.nav,
   line-height: 1.4;
   transition: color 0.1s, background 0.1s;
   text-decoration: none !important;
+  cursor: pointer;
 }
 
 .nav-panel-menu .nav-link:hover {
@@ -195,20 +197,20 @@ aside.nav,
   color: var(--ocean);
 }
 
-/* ── Code blocks — dark on light for clear terminal feel ── */
+/* ── Code blocks — wing blue surface, clean white text ── */
 .doc pre {
-  background: var(--ocean) !important;
+  background: var(--wing) !important;   /* #1A3852 — readable mid-blue, not harsh */
   border: none !important;
   border-radius: var(--radius) !important;
   padding: 1.1em 1.25em !important;
   overflow-x: auto;
-  box-shadow: 0 1px 4px rgba(8,32,51,0.12);
+  box-shadow: 0 1px 3px rgba(8,32,51,0.1);
 }
 
 .doc pre code {
   font-family: var(--mono);
   font-size: 0.83em;
-  color: #a8c8e8;
+  color: #E2EAF2;      /* chest white — clean and readable on wing blue */
   background: transparent;
   border: none;
   padding: 0;
