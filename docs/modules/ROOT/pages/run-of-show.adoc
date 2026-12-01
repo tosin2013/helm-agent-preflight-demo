@@ -1,0 +1,146 @@
+= 24-Minute Run-of-Show
+:description: Minute-by-minute timed cues for the combined kind and OpenShift Argo CD demo.
+
+This page covers the combined 24-minute run using both tracks.
+For a single-track rehearsal, use only the Track A or Track B rows.
+
+The demo opens on a *failing preflight run* — no slides before minute 00.
+Have the A1 command ready to submit the moment the session starts.
+
+[cols="1,1,4,3",options="header"]
+|===
+|Time |Track |On screen |Presenter line
+
+|00–01
+|A
+|Submit A1 OpenCode prompt. Exit 2 and BLOCK verdict appear.
+|"This upgrade is blocked before Helm changes the cluster."
+
+|01–02
+|A
+|Expand the finding fields. Show RBAC-001 and RBAC-002, both `pre_existing: false`.
+|"The policy caught two new wildcards on the candidate ClusterRole."
+
+|02–03
+|A
+|Show the baseline vs wildcard diff in `templates/rbac.yaml`.
+|"The requested change was read access to ConfigMaps — but the candidate widened everything."
+
+|03–04
+|A
+|Return to OpenCode's response. Show the patch it proposed from the A1 findings.
+|"The agent used the actual findings to propose this edit."
+
+|04–05
+|A
+|Review the proposed diff. Patch restores explicit rules and adds `configmaps`.
+|"This patch adds one resource and keeps the role read-only."
+
+|05–06
+|A
+|Approve the edit, apply it, display the resulting file.
+|"I approve this exact edit to the candidate chart."
+
+|06–07
+|A
+|Submit A2 rerun. Show PASS, 1 modified ClusterRole, 0 findings.
+|"The same checks now pass against the same baseline."
+
+|07–08
+|A
+|Run `kind deliver`. Show Helm history (revision 2) and live ClusterRole.
+|"I'm authorizing Helm to deliver the chart that just passed."
+
+|08–09
+|A
+|Show `helm history` and live ClusterRole on the kind cluster.
+|"The live role now includes ConfigMaps with the same read-only verbs."
+
+|09–10
+|A
+|Place the A2 report beside the live role. Highlight `no_deployment_occurred: true`.
+|"Preflight made the decision, and Helm performed the upgrade I approved."
+
+|10–11
+|B
+|Open the pre-staged Argo CD Application. Show Degraded state.
+|"This chart merged without a qualification check, and the application is Degraded."
+
+|11–12
+|B
+|Show the SCC rejection event and stalled rollout in the Argo resource tree.
+|"Argo applied the Deployment, then OpenShift refused to create its Pods."
+
+|12–13
+|B
+|Show last-good vs broken Git diff — `privileged: true` and hostPath added.
+|"The merged change asked for a privileged container and a host filesystem mount."
+
+|13–14
+|B
+|Submit B1 OpenCode prompt with last-good as `--from` and broken as `--to`.
+|"The baseline is the last version that worked, so these changes show up as new."
+
+|14–15
+|B
+|Show B1 exit 2, BLOCK. Expand WORK-001 and WORK-005, both `pre_existing: false`.
+|"Preflight names two new violations in the chart that GitOps received."
+
+|15–16
+|B
+|Run B3 control (broken → broken). Show PASS with both findings `pre_existing: true`.
+|"If I baseline against the broken chart, both violations are already present — no block."
+
+|16–17
+|B
+|Review the agent's smallest patch against the broken chart.
+|"The fix removes the two settings the worker never needed."
+
+|17–18
+|B
+|Approve the edit, apply it, submit B2 rerun. Show PASS, 1 modified Deployment.
+|"I approved the edit, and preflight has now passed the corrected chart."
+
+|18–19
+|B
+|Show B2 JSON beside the exact Git diff of the fix.
+|"This is the exact chart Argo will render after I approve the Git change."
+
+|19–20
+|B
+|Commit and push the fix. Run `openshift deliver` with the new SHA.
+|"I approve the Git change, and Argo takes it from here."
+
+|20–21
+|B
+|Watch the Argo resource tree. Replacement Pod becomes Ready.
+|"OpenShift has admitted the corrected Pod, and the new revision is running."
+
+|21–22
+|B
+|Show Application Healthy at the fixed SHA.
+|"Argo shows Healthy on the fixed commit."
+
+|22–23
+|B
+|Show B1 BLOCK, B2 PASS, and fixed SHA side by side.
+|"Preflight decided, I authorized the change, and Argo delivered it."
+
+|23–24
+|B
+|Return to opening Degraded clip alongside the before-merge decision point.
+|"With preflight gating the change before merge, the broken chart never reaches Argo CD at all."
+|===
+
+== Fallback plan
+
+If the live cluster, Argo CD UI, or OpenCode provider is unavailable, switch to the recorded rehearsal:
+
+* Full 24-minute recording — covers both BLOCK → PASS loops with visible exit codes and report JSON
+* Short clip A — A1 → A2 qualification with terminal output
+* Short clip B — kind deliver showing Helm history and live ClusterRole
+* Short clip C — B1 → B2 qualification
+* Short clip D — Argo CD sync to Healthy with pod Ready status
+
+Label the clips with their rehearsal SHAs before the session.
+If switching to a clip, say "this is from rehearsal" and continue the narrative.

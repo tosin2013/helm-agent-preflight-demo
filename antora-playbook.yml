@@ -1,0 +1,20 @@
+site:
+  title: helm-agent-preflight Demo
+  url: https://tosin2013.github.io/helm-agent-preflight-demo
+  start_page: helm-preflight-demo::index.adoc
+
+content:
+  sources:
+    - url: https://github.com/tosin2013/helm-agent-preflight-demo.git
+      branches: [main]
+      start_path: .
+
+ui:
+  bundle:
+    url: https://gitlab.com/antora/antora-ui-default/-/jobs/artifacts/HEAD/raw/build/ui-bundle.zip?job=bundle-stable
+    snapshot: true
+
+asciidoc:
+  attributes:
+    source-highlighter: highlight.js
+    icons: font

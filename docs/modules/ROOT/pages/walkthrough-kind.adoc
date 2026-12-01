@@ -1,0 +1,132 @@
+= Walkthrough A — kind
+:description: Step-by-step Track A demo on a local kind cluster showing RBAC escalation detection and correction.
+
+Track A runs the full BLOCK → fix → PASS loop on a local kind cluster using an RBAC escalation scenario.
+OpenCode is required. Run from the root of this repository.
+
+== Stage
+
+Install the good RBAC chart on the kind cluster:
+
+[source,bash]
+----
+bash scripts/deploy-demo.sh kind stage --context kind-preflight-demo
+----
+
+Verify the live ClusterRole has explicit `pods` and `services` with read-only verbs.
+This is the state Helm has deployed — the baseline for qualification.
+
+== Qualify (OpenCode — A1)
+
+Open a terminal with `KUBECONFIG=/dev/null` to prevent cluster access during qualification.
+Submit the first OpenCode prompt:
+
+[source,bash]
+----
+KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- \
+  "Run helm preflight upgrade with --from charts/rbac-reader/good \
+   --to charts/rbac-reader/wildcard --release-name preflight-kind \
+   --namespace preflight-kind --kube-version 1.37 \
+   --policy-dir $(helm env HELM_PLUGINS)/preflight/policies/rego \
+   --output-file reports/a1.json. Read the report, name each new finding \
+   with its rule ID and the object it applies to, and show the smallest \
+   diff that would make it pass."
+----
+
+Expected result:
+
+* Exit code 2
+* Verdict: *BLOCK*
+* `RBAC-001` on `ClusterRole/preflight-kind-reader` — `pre_existing: false`
+* `RBAC-002` on `ClusterRole/preflight-kind-reader` — `pre_existing: false`
+* Evidence: COMPLETE
+
+The agent proposes restoring explicit `apiGroups: [""]`, `resources: ["pods","services","configmaps"]`, and `verbs: ["get","list","watch"]`.
+The presenter reviews the diff, approves it, and applies it to `charts/rbac-reader/fixed/templates/rbac.yaml`.
+
+NOTE: The fix adds `configmaps` to the resource list — the stated intent of the original change — while removing the wildcards that triggered the block.
+
+== Requalify (OpenCode — A2)
+
+After applying the approved patch, submit the rerun prompt:
+
+[source,bash]
+----
+KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- \
+  "Rerun helm preflight upgrade with --from charts/rbac-reader/good \
+   --to charts/rbac-reader/fixed --release-name preflight-kind \
+   --namespace preflight-kind --kube-version 1.37 \
+   --policy-dir $(helm env HELM_PLUGINS)/preflight/policies/rego \
+   --output-file reports/a2.json. Show the verdict, fingerprint, \
+   diff summary, evidence completeness, and no_deployment_occurred."
+----
+
+Expected result:
+
+* Exit code 0
+* Verdict: *PASS*
+* 1 modified resource: `ClusterRole/preflight-kind-reader`
+* 0 findings
+* Evidence: COMPLETE
+* `no_deployment_occurred: true`
+
+== Deliver
+
+The script validates the report (PASS, COMPLETE, chart hash match) before running `helm upgrade`:
+
+[source,bash]
+----
+bash scripts/deploy-demo.sh kind deliver \
+  --context kind-preflight-demo \
+  --report reports/a2.json \
+  --candidate charts/rbac-reader/fixed
+----
+
+After delivery:
+
+* Helm history shows revision 2 (`rbac-reader-2.0.1`)
+* The live ClusterRole now includes `configmaps` alongside `pods` and `services`
+* The report records `no_deployment_occurred: true` — preflight decided; Helm delivered separately
+
+Place the A2 report beside the live ClusterRole to show independent evidence of the same decision.
+
+== Reset
+
+Restore the good baseline for another rehearsal run:
+
+[source,bash]
+----
+bash scripts/deploy-demo.sh kind reset --context kind-preflight-demo
+----
+
+== Qualification commands (manual)
+
+If running without OpenCode, use these commands directly:
+
+[source,bash]
+----
+# A1 — qualify wildcard (should BLOCK)
+preflight_exit=0
+helm preflight upgrade \
+  --from charts/rbac-reader/good \
+  --to charts/rbac-reader/wildcard \
+  --release-name preflight-kind \
+  --namespace preflight-kind \
+  --kube-version 1.37 \
+  --policy-dir "$(helm env HELM_PLUGINS)/preflight/policies/rego" \
+  --output-file reports/a1.json || preflight_exit=$?
+printf 'Exit %s\n' "$preflight_exit"
+jq '{verdict, fingerprint,
+     findings: [.security_findings[] | {rule_id, object, pre_existing}],
+     evidence: .evidence.completeness}' reports/a1.json
+
+# A2 — qualify fixed (should PASS)
+helm preflight upgrade \
+  --from charts/rbac-reader/good \
+  --to charts/rbac-reader/fixed \
+  --release-name preflight-kind \
+  --namespace preflight-kind \
+  --kube-version 1.37 \
+  --policy-dir "$(helm env HELM_PLUGINS)/preflight/policies/rego" \
+  --output-file reports/a2.json
+----

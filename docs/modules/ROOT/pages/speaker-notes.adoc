@@ -1,0 +1,165 @@
+= Speaker Notes
+:description: Per-beat speaker notes for the 24-minute helm-agent-preflight demo.
+
+These notes are keyed to the xref:run-of-show.adoc[timed run-of-show].
+Each entry covers what to say at a specific beat and what to watch for on screen.
+
+== Before the session
+
+Arrive with:
+
+* OpenCode configured and tested with the upstream skill attached
+* `KUBECONFIG` set to the kind context for Track A, with a separate presenter terminal for OpenShift
+* The A1 command ready to paste — the first screen is the terminal, not slides
+* `kind-preflight-demo` cluster staged (run `kind stage` and verify the live ClusterRole)
+* `preflight-gitops-demo` Application in Degraded state at SHA `e891844`
+
+== Track A — kind
+
+=== Minutes 00–01: Opening BLOCK
+
+*What to say:* "Before this chart reaches Helm or Argo CD, we run an offline comparison against the last deployed revision.
+The tool diffs the rendered resources and evaluates them against the active Rego policies.
+We're about to watch it block a change."
+
+*Watch for:* Exit code 2 printed before the JSON.
+If OpenCode stalls for more than 30 seconds, switch to the recorded A1 terminal clip and continue narrating.
+
+=== Minutes 01–02: Finding details
+
+*What to say:* "The policy caught two new wildcards — RBAC-001 on resources and RBAC-002 on verbs.
+Both show `pre_existing: false`, meaning the candidate introduced them.
+The baseline didn't have them."
+
+*Watch for:* `pre_existing: false` visible on screen for both rule IDs.
+Point to the object name (`preflight-kind-reader`) to show the tool names the specific resource.
+
+=== Minutes 02–03: Show the diff
+
+*What to say:* "The requested change was read access to ConfigMaps — but the candidate widened everything: API groups, resources, and verbs all became wildcards."
+
+*Watch for:* The `rules:` block in both files side by side.
+The baseline has `apiGroups: [""]`, explicit resources, explicit verbs.
+The candidate has `["*"]` in all three fields.
+
+=== Minutes 03–05: Agent patch review
+
+*What to say:* "The agent used the actual findings — not a generic suggestion — to propose this edit.
+It restores the core group, keeps the read-only verbs, and adds only `configmaps` to the explicit list."
+
+*Watch for:* The agent's diff output.
+Confirm it touches only the `rules:` block and does not add or remove other fields.
+
+=== Minutes 05–06: Approval and apply
+
+*What to say:* "I approve this exact edit to the candidate chart."
+
+*Action:* Apply the diff to `charts/rbac-reader/fixed/templates/rbac.yaml`.
+Show the resulting file to the audience before submitting A2.
+
+=== Minutes 06–07: A2 PASS
+
+*What to say:* "The same checks now pass against the same baseline.
+The report records `no_deployment_occurred: true` — preflight decided; Helm delivers separately after I approve it."
+
+*Watch for:* Exit 0, verdict PASS, `modified_count: 1`, zero findings.
+
+=== Minutes 07–08: kind deliver
+
+*What to say:* "I'm authorizing Helm to deliver the chart that just passed.
+The script validates the report hash before running the upgrade."
+
+*Watch for:* The script prints "Chart hash matches report" before `helm upgrade` runs.
+If the hash check fails, the chart changed since A2 — do not proceed; rerun A2 from the same path.
+
+=== Minutes 08–10: Evidence summary
+
+*What to say:* "Helm history shows revision 2.
+The live ClusterRole now includes ConfigMaps with the same read-only verbs.
+The report records `no_deployment_occurred: true` — Helm history records the separate real upgrade.
+Two independent pieces of evidence for the same decision."
+
+== Track B — OpenShift + Argo CD
+
+=== Minutes 10–11: Opening Degraded state
+
+*What to say:* "This chart merged without a qualification check.
+Argo CD applied the Deployment, then OpenShift refused to create its Pods."
+
+*Watch for:* Application health shows Degraded.
+If `Synced` is also shown, clarify: "Argo applied the manifest — sync succeeded — but the Pods never became Ready."
+
+=== Minutes 11–12: SCC rejection evidence
+
+*What to say:* "The Deployment exists.
+Replacement Pods are being rejected at creation by the Security Context Constraint.
+You can see the `FailedCreate` event in the terminal."
+
+*Watch for:* A `FailedCreate` event with a message referencing the SCC.
+If no event is visible yet, show the stalled ReplicaSet instead and explain that the SCC refused new Pods.
+
+=== Minutes 12–13: Show the bad diff
+
+*What to say:* "The merged change added two settings the worker never needed: a privileged container flag and a host filesystem mount — both shortcuts to avoid a proper image fix."
+
+=== Minutes 13–14: B1 — submit the qualifying prompt
+
+*What to say:* "The baseline is the last version that worked, so these two additions show up as new violations."
+
+*Watch for:* The command includes `--from /tmp/preflight-demo/last-good/charts/worker`.
+If the last-good path is missing, the `openshift stage` step was not run — stop and re-stage.
+
+=== Minutes 14–15: B1 BLOCK findings
+
+*What to say:* "WORK-001 identifies the privileged container.
+WORK-005 identifies the hostPath volume.
+Both are `pre_existing: false` — the candidate introduced both relative to the last-good baseline."
+
+=== Minutes 15–16: B3 control
+
+*What to say:* "If I baseline against the broken chart — the same chart as both `--from` and `--to` — both violations are already present in the baseline.
+The gate passes.
+This is why freezing the last-good revision matters: the baseline determines what counts as new."
+
+*Watch for:* B3 exit 0, PASS, both findings `pre_existing: true`.
+
+=== Minutes 16–17: Agent patch review
+
+*What to say:* "The fix removes the two settings the worker never needed.
+The revision marker and the SCC-compatible defaults stay in the candidate."
+
+=== Minutes 17–18: B2 PASS
+
+*What to say:* "I approved the edit, and preflight has now passed the corrected chart."
+
+*Watch for:* Exit 0, PASS, `modified_count: 1`, zero findings.
+
+=== Minutes 18–19: Show the evidence
+
+*What to say:* "This is the exact chart Argo will render after I approve the Git change.
+The report and the human review are visible together before anything reaches the cluster."
+
+=== Minutes 19–20: Publish and deliver
+
+*What to say:* "I approve the Git change, and Argo takes it from here."
+
+*Action:* `git commit`, `git push`, then run `openshift deliver`.
+The script confirms the local chart contents match the pushed SHA before triggering the sync.
+
+=== Minutes 20–22: Sync to Healthy
+
+*Watch for:* Argo resource tree shows the new ReplicaSet creating a Pod that becomes Ready.
+If the sync takes longer than the budget, switch to the rehearsal recovery clip and say "this is from rehearsal."
+
+=== Minutes 22–23: Three pieces of evidence
+
+*What to say:* "Preflight decided, I authorized the change, and Argo delivered it.
+Three separate pieces of evidence for the same decision."
+
+=== Minutes 23–24: Closing
+
+*What to say:* "With preflight gating the change before merge, the broken chart never reaches Argo CD at all.
+That opening failure is what happens without the gate."
+
+*Action:* Return to the opening Degraded screenshot or clip.
+End on the contrast: Degraded without the gate, Healthy with it.

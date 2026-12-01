@@ -1,0 +1,146 @@
+= Qualification Reference
+:description: Command shape, expected results, and verification matrix for all five preflight cues.
+
+== Command shape
+
+Use this form for every qualification run.
+Capture the exit code before displaying the report so a wrapper or pipeline cannot hide a non-zero exit.
+
+[source,bash]
+----
+preflight_exit=0
+helm preflight upgrade \
+  --from "$FROM_CHART" \
+  --to "$TO_CHART" \
+  --release-name "$RELEASE_NAME" \
+  --namespace "$TARGET_NAMESPACE" \
+  --kube-version "$KUBE_VERSION" \
+  --policy-dir "$(helm env HELM_PLUGINS)/preflight/policies/rego" \
+  --output-file "$REPORT" || preflight_exit=$?
+printf 'Exit %s\n' "$preflight_exit"
+jq '{verdict, fingerprint,
+     findings: [.security_findings[] | {rule_id, object, pre_existing}],
+     diff: (.diff_summary | {added_count, modified_count, removed_count}),
+     evidence: .evidence.completeness,
+     no_deployment: .run_metadata.no_deployment_occurred}' "$REPORT"
+----
+
+Track A variables: `RELEASE_NAME=preflight-kind`, `TARGET_NAMESPACE=preflight-kind`, `KUBE_VERSION=1.37`
+
+Track B variables: `RELEASE_NAME=preflight-worker`, `TARGET_NAMESPACE=preflight-gitops-demo`, `KUBE_VERSION=1.37`
+
+== Verification matrix
+
+[cols="1,2,2,2,1",options="header"]
+|===
+|Cue |`--from` |`--to` |Expected findings |Exit
+
+|A1
+|`charts/rbac-reader/good`
+|`charts/rbac-reader/wildcard`
+|RBAC-001 new, RBAC-002 new → *BLOCK*
+|2
+
+|A2
+|`charts/rbac-reader/good`
+|`charts/rbac-reader/fixed`
+|none → *PASS*, 1 modified ClusterRole
+|0
+
+|B1
+|`/tmp/preflight-demo/last-good/charts/worker`
+|`charts/worker` (broken state)
+|WORK-001 new, WORK-005 new → *BLOCK*
+|2
+
+|B2
+|`/tmp/preflight-demo/last-good/charts/worker`
+|`charts/worker` (fixed state)
+|none → *PASS*, 1 modified Deployment
+|0
+
+|B3 (control)
+|`charts/worker` (broken state)
+|`charts/worker` (broken state)
+|WORK-001 pre_existing, WORK-005 pre_existing → *PASS*
+|0
+|===
+
+All cues were verified offline with Helm 4.3.1, Conftest 0.71.1, and plugin source commit `3dbdb2a`.
+
+== Exit codes
+
+[cols="1,1,3",options="header"]
+|===
+|Code |Verdict |Meaning
+
+|0
+|PASS
+|All configured offline checks passed. No new enforced violations.
+
+|2
+|BLOCK
+|At least one enforced policy was violated by the candidate relative to the baseline.
+
+|3
+|INDETERMINATE
+|Required verification could not be completed (e.g. missing baseline path, unstable render).
+
+|4
+|error
+|Tool execution failure (bad flags, unreadable chart, missing conftest).
+|===
+
+== Evidence completeness
+
+The report's `.evidence.completeness` field must be `COMPLETE` before delivery.
+`PARTIAL` means the stability check failed — the candidate rendered differently on two consecutive runs.
+A `PARTIAL` report is a hold; investigate the chart before proceeding.
+
+== Fingerprint
+
+The fingerprint is a SHA-256 digest over selected report fields including the input hashes.
+Use it to tie a specific qualification run to a specific delivery event.
+Two runs of the same inputs produce the same fingerprint.
+Record the fingerprint alongside the Helm revision number and Git SHA for audit purposes.
+
+== Policy rules referenced
+
+[cols="1,1,2",options="header"]
+|===
+|Rule ID |Severity |Condition
+
+|RBAC-001
+|CRITICAL
+|Wildcard `*` in `resources` for ClusterRole or Role
+
+|RBAC-002
+|CRITICAL
+|Wildcard `*` in `verbs` for ClusterRole or Role
+
+|WORK-001
+|CRITICAL
+|`securityContext.privileged == true` on any container
+
+|WORK-005
+|HIGH
+|`hostPath` volume in pod spec
+
+|WORK-002
+|HIGH
+|`spec.hostNetwork == true`
+
+|WORK-003
+|HIGH
+|`spec.hostPID == true`
+
+|WORK-004
+|HIGH
+|`spec.hostIPC == true`
+
+|WORK-006
+|HIGH
+|`allowPrivilegeEscalation == true`
+|===
+
+Policy source: `policies/rego/` in the https://github.com/tosin2013/helm-agent-preflight[upstream plugin repository].

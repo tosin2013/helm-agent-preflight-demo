@@ -1,0 +1,128 @@
+= helm-agent-preflight Demo
+:description: A 24-minute live demo showing two BLOCK → fix → PASS qualification loops driven by OpenCode.
+
+A 24-minute live demo of https://github.com/tosin2013/helm-agent-preflight[helm-agent-preflight] showing two BLOCK → fix → PASS qualification loops driven by OpenCode.
+The demo opens on a failing preflight run — no slides first.
+
+== Who this is for
+
+*Presenters and platform engineers* run or adapt this demo.
+They operate `deploy-demo.sh`, submit the OpenCode qualification prompts, and control when charts are delivered to clusters.
+
+*Viewing audience* — Helm maintainers, GitOps operators, and security reviewers — want to see how offline chart qualification fits into a delivery workflow before a reviewer approves a merge or Argo CD syncs a release.
+
+== What the demo shows
+
+[cols="1,2,3",options="header"]
+|===
+|Walkthrough |Environment |Policy violations shown
+
+|xref:walkthrough-kind.adoc[*Track A — kind*]
+|Local kind cluster
+|RBAC-001 (wildcard resources), RBAC-002 (wildcard verbs)
+
+|xref:walkthrough-openshift.adoc[*Track B — OpenShift + Argo CD*]
+|OpenShift with Red Hat OpenShift GitOps
+|WORK-001 (privileged container), WORK-005 (hostPath volume)
+|===
+
+Each walkthrough is self-contained.
+For a combined 24-minute run, follow the xref:run-of-show.adoc[timed run-of-show].
+
+== Requirements
+
+=== Presenter prerequisites
+
+[cols="1,1,2",options="header"]
+|===
+|Tool |Minimum version |Notes
+
+|`helm`
+|4.3.1
+|With `helm preflight` plugin v0.1.0 installed
+
+|`conftest`
+|0.71.1
+|On PATH
+
+|`opencode`
+|2.2.7
+|Configured with a working provider and model
+
+|`kubectl`
+|any
+|Cluster access via kubeconfig
+
+|`jq`
+|any
+|Report display
+
+|`git`
+|any
+|Chart extraction for Track B
+|===
+
+Install the preflight plugin:
+
+[source,bash]
+----
+helm plugin install https://github.com/tosin2013/helm-agent-preflight
+----
+
+Locate the upstream skill file and export it for every OpenCode session:
+
+[source,bash]
+----
+export SKILL="$(helm env HELM_PLUGINS)/preflight/skills/helm-preflight/SKILL.md"
+----
+
+=== Track A — kind
+
+* A running kind cluster with context `kind-preflight-demo`
+* Presenter credential with rights to install a Helm release and create a ClusterRole in `preflight-kind` namespace
+
+=== Track B — OpenShift + Argo CD
+
+* OpenShift cluster with the Red Hat OpenShift GitOps operator installed
+* Argo CD instance in `openshift-gitops` namespace
+* Target namespace `preflight-gitops-demo` with a service account subject to the restricted SCC
+* Presenter sync permissions on the Argo CD Application
+
+== Repository layout
+
+[source]
+----
+charts/
+  rbac-reader/
+    good/        Track A baseline — explicit ClusterRole
+    wildcard/    Track A blocked candidate — wildcard rules
+    fixed/       Track A corrected candidate — adds configmaps
+  worker/        Track B — Argo CD watches this path
+gitops/
+  application.yaml   Argo CD Application template
+  appproject.yaml    Scoped AppProject
+docs/              Antora documentation (this site)
+presentation/      Marp slide deck
+reports/           Output directory for preflight JSON reports (gitignored)
+scripts/
+  deploy-demo.sh   Presenter entry point
+----
+
+== Key git SHAs for Track B
+
+[cols="1,1,2",options="header"]
+|===
+|Label |SHA |State
+
+|`LAST_GOOD_SHA`
+|`29e4a8e`
+|worker v1 — SCC-compatible, no policy violations
+
+|`BROKEN_SHA`
+|`e891844`
+|worker v2 — adds `privileged: true` (WORK-001) + hostPath volume (WORK-005)
+
+|`FIXED_SHA`
+|committed live by presenter after B2 PASS
+|worker v2 without the two violations
+|===

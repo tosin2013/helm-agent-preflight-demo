@@ -1,0 +1,6 @@
+name: helm-preflight-demo
+version: '1.0'
+title: helm-agent-preflight Demo
+start_page: ROOT:index.adoc
+nav:
+  - modules/ROOT/nav.adoc

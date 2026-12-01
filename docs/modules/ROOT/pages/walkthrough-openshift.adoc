@@ -1,0 +1,191 @@
+= Walkthrough B — OpenShift + Argo CD
+:description: Step-by-step Track B demo on OpenShift with Argo CD showing privileged workload detection, SCC rejection, and GitOps recovery.
+
+Track B runs the full BLOCK → fix → PASS loop on OpenShift with Argo CD using a privileged workload scenario.
+The demo opens with the Application already Degraded — the audience sees SCC rejection evidence before qualification begins.
+OpenCode is required. Run from the root of this repository.
+
+== Framing
+
+Preflight qualifies local copies of the Helm chart in Git.
+It has no Argo CD integration, cluster access, or repair capability.
+Argo CD is the delivery mechanism; the presenter controls which Git revision reaches it.
+The before-merge gate is the workflow illustrated — the presenter enforces it manually in the demo.
+
+== Prerequisites
+
+Before staging, confirm:
+
+* `gitops/application.yaml` has `targetRevision: REPLACE_WITH_FULL_DEMO_COMMIT_SHA` replaced with `29e4a8e` (the last-good SHA)
+* The `preflight-gitops-demo` namespace exists and the workload service account is subject to the restricted SCC
+* The Argo CD instance in `openshift-gitops` can reach the demo repository and render `charts/worker`
+
+== Stage
+
+Apply the GitOps manifests, sync the last-good revision to Healthy, then advance to the broken revision:
+
+[source,bash]
+----
+bash scripts/deploy-demo.sh openshift stage \
+  --context <your-ocp-context> \
+  --last-good-sha 29e4a8e \
+  --broken-sha e891844
+----
+
+The script:
+
+. Applies `gitops/appproject.yaml` and `gitops/application.yaml` with `targetRevision: 29e4a8e`
+. Waits for the Application to reach Healthy
+. Extracts the last-good chart locally to `/tmp/preflight-demo/last-good/charts/worker`
+. Prompts for confirmation before advancing to the broken SHA
+. Triggers a manual sync to `e891844` and waits for Degraded
+. Prints SCC `FailedCreate` rejection events
+
+The demo opens here — the Application is Degraded, replacement Pods are refused by the restricted SCC.
+
+== Show the evidence
+
+Before qualification, show the audience what happened:
+
+[source,bash]
+----
+# SCC rejection events
+oc --context <your-ocp-context> get events -n preflight-gitops-demo \
+  --field-selector reason=FailedCreate --sort-by=.lastTimestamp
+
+# Stalled rollout
+oc --context <your-ocp-context> get deployment -n preflight-gitops-demo
+----
+
+Then show the last-good vs broken Git diff:
+
+[source,bash]
+----
+git diff 29e4a8e e891844 -- charts/worker/templates/deployment.yaml
+----
+
+The diff adds `privileged: true` and a `hostPath` volume — a shortcut that the SCC rejects.
+
+== Qualify (OpenCode — B1)
+
+[source,bash]
+----
+KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- \
+  "Run helm preflight upgrade with \
+   --from /tmp/preflight-demo/last-good/charts/worker \
+   --to charts/worker --release-name preflight-worker \
+   --namespace preflight-gitops-demo --kube-version 1.37 \
+   --policy-dir $(helm env HELM_PLUGINS)/preflight/policies/rego \
+   --output-file reports/b1.json. Read the report, name each new finding \
+   with its rule ID and the object it applies to, and show the smallest \
+   diff that removes both violations."
+----
+
+Expected result:
+
+* Exit code 2
+* Verdict: *BLOCK*
+* `WORK-001` on `Deployment/preflight-worker-worker` — `pre_existing: false`
+* `WORK-005` on `Deployment/preflight-worker-worker` — `pre_existing: false`
+* Evidence: COMPLETE
+
+The agent proposes removing `privileged: true` and the `hostPath` volume and mount.
+The presenter reviews the diff, approves it, and applies it to `charts/worker/templates/deployment.yaml`.
+
+== B3 control (explanatory)
+
+Before requalifying, show why baseline choice matters.
+Run broken as both `--from` and `--to`:
+
+[source,bash]
+----
+helm preflight upgrade \
+  --from charts/worker \
+  --to charts/worker \
+  --release-name preflight-worker \
+  --namespace preflight-gitops-demo \
+  --kube-version 1.37 \
+  --policy-dir "$(helm env HELM_PLUGINS)/preflight/policies/rego" \
+  --output-file reports/b3.json || printf 'Exit %s\n' $?
+jq '{verdict, findings: [.security_findings[] | {rule_id, pre_existing}]}' reports/b3.json
+----
+
+Expected: exit 0, PASS, both findings `pre_existing: true`.
+The gate only blocks what the candidate *adds* relative to the baseline.
+Using the broken chart as its own baseline marks both violations as pre-existing — no block.
+This is why freezing the last-good revision as `--from` matters.
+
+== Requalify (OpenCode — B2)
+
+After applying the approved patch:
+
+[source,bash]
+----
+KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- \
+  "Rerun helm preflight upgrade with \
+   --from /tmp/preflight-demo/last-good/charts/worker \
+   --to charts/worker --release-name preflight-worker \
+   --namespace preflight-gitops-demo --kube-version 1.37 \
+   --policy-dir $(helm env HELM_PLUGINS)/preflight/policies/rego \
+   --output-file reports/b2.json. Show verdict, fingerprint, diff summary, \
+   evidence completeness, and no_deployment_occurred."
+----
+
+Expected result:
+
+* Exit code 0
+* Verdict: *PASS*
+* 1 modified resource: `Deployment/preflight-worker-worker`
+* 0 findings
+* Evidence: COMPLETE
+* `no_deployment_occurred: true`
+
+== Publish the fix and deliver
+
+The presenter commits the corrected chart and pushes:
+
+[source,bash]
+----
+git add charts/worker/
+git commit -m "fix: remove privileged and hostPath from worker v2"
+git push origin main
+FIXED_SHA=$(git rev-parse HEAD)
+----
+
+Then deliver via Argo CD:
+
+[source,bash]
+----
+bash scripts/deploy-demo.sh openshift deliver \
+  --context <your-ocp-context> \
+  --report reports/b2.json \
+  --fixed-sha "$FIXED_SHA" \
+  --candidate charts/worker
+----
+
+The script:
+
+. Validates the report (PASS, COMPLETE)
+. Verifies that the local chart contents match the fixed Git SHA byte-for-byte
+. Patches the Application `targetRevision` to `$FIXED_SHA`
+. Triggers a manual sync and waits for Healthy
+. Prints pod Ready status and Application health
+
+After delivery, show the B1 BLOCK, B2 PASS, and fixed SHA side by side — three separate pieces of evidence for the same decision.
+
+== Reset
+
+Restore the Degraded opening state for another rehearsal run:
+
+[source,bash]
+----
+bash scripts/deploy-demo.sh openshift reset \
+  --context <your-ocp-context> \
+  --broken-sha e891844
+----
+
+== Known gaps (verify in rehearsal)
+
+* *Worker image SCC*: `registry.access.redhat.com/ubi9/nginx-122:latest` must be digest-pinned and verified against the actual restricted SCC in `preflight-gitops-demo` before staging.
+* *Argo CD sync timing*: `Synced` and `Degraded` may not appear simultaneously. Wait for `FailedCreate` events before claiming Degraded state to the audience.
+* *`application.yaml` targetRevision*: Replace `REPLACE_WITH_FULL_DEMO_COMMIT_SHA` with `29e4a8e` before running stage.
