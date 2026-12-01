@@ -78,62 +78,76 @@ body {
 .navbar-source-link:hover { color: var(--ocean) !important; }
 .navbar-source-link svg { fill: currentColor; flex-shrink: 0; }
 
-/* ── Left sidebar ── */
-.nav-panel-explore,
-.nav-panel,
-aside.nav-panel,
-.nav-container {
+/* ── Left sidebar — correct Antora selectors ── */
+/* Actual DOM: .nav-container > aside.nav > .panels > .nav-panel-menu > nav.nav-menu */
+.nav-container,
+aside.nav,
+.nav-panel-menu,
+.nav-panel-explore {
   background: var(--sidebar-bg) !important;
+}
+
+.nav-container {
   border-right: 1px solid var(--border) !important;
 }
 
-/* Group headings */
-.nav-panel-explore .nav-title,
-.nav-panel .nav-title {
+/* Top section title (site name link in sidebar) */
+.nav-panel-menu .title {
+  font-family: var(--font);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ocean);
+  padding: 1rem 0.75rem 0.5rem;
+  margin: 0;
+  border-bottom: 1px solid var(--border-soft);
+}
+.nav-panel-menu .title a { color: inherit !important; }
+
+/* Group labels — depth-0 items with no href use .nav-text span */
+.nav-panel-menu .nav-item[data-depth="0"] > .nav-text {
+  display: block;
   font-family: var(--font);
   font-size: 11px;
   font-weight: 600;
   color: var(--sky);
+  padding: 20px 14px 5px;
   letter-spacing: 0;
-  text-transform: none;
-  padding: 24px 14px 6px 14px;
-  display: block;
 }
 
-/* Nav links */
-.nav-panel-explore .nav-link,
-.nav-panel .nav-link {
+/* Hide the toggle button on group items (they auto-expand) */
+.nav-panel-menu .nav-item-toggle { display: none !important; }
+
+/* Nav links — depth-1 items */
+.nav-panel-menu .nav-link {
   font-family: var(--font);
   font-size: 13.5px;
   color: var(--wing) !important;
-  padding: 7px 14px;
+  padding: 6px 14px 6px 20px;   /* 20px left indent under group label */
   display: block;
   border-left: 2px solid transparent;
   border-radius: 0;
-  transition: color 0.1s, background 0.1s;
   line-height: 1.4;
+  transition: color 0.1s, background 0.1s;
+  text-decoration: none !important;
 }
 
-.nav-panel-explore .nav-link:hover,
-.nav-panel .nav-link:hover {
+.nav-panel-menu .nav-link:hover {
   color: var(--ocean) !important;
-  background: rgba(8,32,51,0.04) !important;
+  background: rgba(8,32,51,0.05) !important;
 }
 
-/* Active — amber left line, pale tint */
-.nav-panel-explore .nav-item.is-current-page > .nav-link,
-.nav-panel .nav-item.is-current-page > .nav-link {
-  background: rgba(184,110,8,0.08) !important;
+/* Active page — amber left border, amber tint */
+.nav-panel-menu .nav-item.is-current-page > .nav-link {
   color: var(--ocean) !important;
+  background: rgba(184,110,8,0.09) !important;
   border-left-color: var(--eye) !important;
   font-weight: 500;
 }
 
-.nav-panel-explore .version-menu-toggle,
-.nav-panel .version-menu-toggle,
-.home-link { color: var(--sky) !important; }
-.nav-panel-explore .version-menu-toggle:hover,
-.home-link:hover { color: var(--ocean) !important; }
+/* Version / explore panel */
+.nav-panel-explore .context { padding: 0.5rem 0.75rem; }
+.nav-panel-explore .title { font-size: 0.8rem; color: var(--wing); font-weight: 600; }
+.nav-panel-explore .version { font-size: 0.72rem; color: var(--sky); }
 
 /* ── Toolbar / breadcrumbs ── */
 .toolbar {
