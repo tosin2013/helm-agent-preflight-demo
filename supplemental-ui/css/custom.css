@@ -1,9 +1,11 @@
-/* Tokens — dark navy blue theme (original structure, black → blue) */
+/* Tokens — dark navy blue (sidebar: #10243D, content: #0D2144) */
 :root {
-  --bg:          #0d2144;   /* main content — clearly navy blue */
-  --surface:     #122a56;   /* sidebar, navbar, raised surfaces */
-  --code:        #091830;   /* code block — deepest blue */
-  --accent:      #60b4f8;   /* sky-blue links and highlights */
+  --bg:          #0d2144;   /* main content */
+  --sidebar:     #10243d;   /* sidebar and navbar — from feedback */
+  --sidebar-bdr: #29415e;   /* sidebar right border — from feedback */
+  --active-bg:   #1d3d63;   /* active nav item background — from feedback */
+  --code:        #091830;   /* code blocks */
+  --accent:      #60b4f8;   /* sky-blue interactive */
   --accent-dim:  #3d9ae0;
 
   --pass:        #4ade80;
@@ -13,8 +15,9 @@
   --warn:        #fbbf24;
   --warn-bg:     rgba(251,191,36,0.09);
 
-  --text:        #d4e4f7;   /* slightly blue-tinted white — softer than pure white */
-  --muted:       #7ea8d0;   /* muted blue-grey for secondary text */
+  --text:        #cbd5e1;   /* sidebar links — from feedback */
+  --text-bright: #f8fafc;   /* sidebar headings — from feedback */
+  --muted:       #7ea8d0;
   --border:      #1d3a66;
   --border-soft: #162e54;
 
@@ -38,8 +41,8 @@ body {
 
 /* ── Navbar ── */
 .navbar {
-  background: var(--surface) !important;
-  border-bottom: 1px solid var(--border) !important;
+  background: var(--sidebar) !important;
+  border-bottom: 1px solid var(--sidebar-bdr) !important;
   box-shadow: none !important;
   padding: 0 1.25rem;
 }
@@ -48,7 +51,7 @@ body {
   font-family: var(--font);
   font-weight: 600;
   font-size: 0.95rem;
-  color: var(--text) !important;
+  color: var(--text-bright) !important;
 }
 
 .navbar-menu  { display: none !important; }
@@ -61,7 +64,7 @@ body {
   align-items: center;
   gap: 0.4rem;
   font-size: 0.8rem;
-  color: var(--muted) !important;
+  color: var(--text) !important;
   text-decoration: none;
   padding: 0.25rem 0.5rem;
   border-radius: var(--radius-sm);
@@ -70,45 +73,61 @@ body {
 .navbar-source-link:hover { color: var(--accent) !important; }
 .navbar-source-link svg { fill: currentColor; flex-shrink: 0; }
 
-/* ── Left sidebar ── */
+/* ── Left sidebar — exact values from design feedback ── */
 .nav-panel-explore,
 .nav-panel,
 aside.nav-panel,
 .nav-container {
-  background: var(--surface) !important;
-  border-right: 1px solid var(--border) !important;
+  background: var(--sidebar) !important;
+  border-right: 1px solid var(--sidebar-bdr) !important;
 }
 
+/* Group headings (Run the demo / Present the demo / Reference) */
 .nav-panel-explore .nav-title,
 .nav-panel .nav-title {
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: var(--muted);
-  letter-spacing: 0.03em;
-  padding-top: 1.25rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--text-bright);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 1.25rem 0.75rem 0.3rem;
 }
 
+/* Nav links: #CBD5E1 on #10243D — high contrast */
 .nav-panel-explore .nav-link,
 .nav-panel .nav-link {
   color: var(--text) !important;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   padding: 0.3rem 0.75rem;
-  border-radius: var(--radius-sm);
-  transition: color 0.12s, background 0.12s;
+  border-radius: 0;
+  border-left: 3px solid transparent;
+  transition: color 0.1s, background 0.1s;
+  display: block;
 }
 
 .nav-panel-explore .nav-link:hover,
 .nav-panel .nav-link:hover {
-  color: var(--accent) !important;
-  background: rgba(255,255,255,0.05) !important;
+  color: var(--text-bright) !important;
+  background: rgba(255,255,255,0.06) !important;
 }
 
+/* Active page: #1D3D63 background, bright text, 3px blue left border */
 .nav-panel-explore .nav-item.is-current-page > .nav-link,
 .nav-panel .nav-item.is-current-page > .nav-link {
-  color: var(--accent) !important;
-  background: rgba(96,180,248,0.12) !important;
+  background: var(--active-bg) !important;
+  color: var(--text-bright) !important;
+  border-left-color: var(--accent) !important;
   font-weight: 500;
 }
+
+/* Version selector and home icon — brighten to match palette */
+.nav-panel-explore .version-menu-toggle,
+.nav-panel .version-menu-toggle,
+.home-link {
+  color: var(--text) !important;
+}
+.nav-panel-explore .version-menu-toggle:hover,
+.home-link:hover { color: var(--text-bright) !important; }
 
 /* ── Toolbar ── */
 .toolbar {
@@ -271,4 +290,72 @@ aside.nav-panel,
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ── Homepage: CTA buttons ── */
+.cta-row p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  align-items: center;
+  margin: 1.5rem 0 0.5rem;
+}
+
+.doc a.btn-primary {
+  display: inline-block;
+  padding: 0.5rem 1.25rem;
+  border-radius: var(--radius);
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: none !important;
+  background: var(--accent);
+  color: var(--code) !important;
+  border: 2px solid var(--accent);
+  transition: background 0.12s;
+}
+.doc a.btn-primary:hover { background: var(--accent-dim); border-color: var(--accent-dim); }
+
+.doc a.btn-secondary {
+  display: inline-block;
+  padding: 0.5rem 1.25rem;
+  border-radius: var(--radius);
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: none !important;
+  background: transparent;
+  color: var(--accent) !important;
+  border: 2px solid var(--accent);
+  transition: background 0.12s;
+}
+.doc a.btn-secondary:hover { background: rgba(96,180,248,0.1); }
+
+/* CTA subtitle */
+.cta-sub p {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: 0.25rem 0 1.5rem;
+}
+
+/* ── Homepage: walkthrough cards ── */
+.walkthrough-cards { border: none !important; }
+.walkthrough-cards td {
+  background: var(--sidebar) !important;
+  border: 1px solid var(--sidebar-bdr) !important;
+  border-radius: var(--radius) !important;
+  padding: 1.25rem 1.5rem !important;
+  vertical-align: top !important;
+}
+.walkthrough-cards td strong:first-child {
+  display: block;
+  font-size: 1rem;
+  color: var(--text-bright);
+  margin-bottom: 0.5rem;
+}
+.walkthrough-cards td p { color: var(--text); font-size: 0.88rem; max-width: none; }
+.walkthrough-cards td a {
+  display: inline-block;
+  margin-top: 0.75rem;
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: var(--accent) !important;
 }

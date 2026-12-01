@@ -1,114 +1,80 @@
-= helm-agent-preflight Demo
-:description: A 24-minute live demo showing two BLOCK → fix → PASS qualification loops driven by OpenCode.
+= Catch Helm chart regressions before deployment
+:description: Compare a candidate Helm chart with a known-good baseline, see which policy violations are new, and fix the chart before delivery.
 
-A 24-minute live demo of https://github.com/tosin2013/helm-agent-preflight[helm-agent-preflight] showing two BLOCK → fix → PASS qualification loops driven by OpenCode.
-The demo opens on a failing preflight run — no slides first.
+Compare a candidate Helm chart with a known-good baseline.
+See which policy violations are new, review the verdict, and fix the chart before delivery.
 
-xref:prerequisites.adoc[Run the demo →] · https://tosin2013.github.io/helm-agent-preflight-demo/presentation/index.html[View the presentation ↗,window=_blank]
+[.cta-row]
+--
+https://tosin2013.github.io/helm-agent-preflight-demo/presentation/index.html[View demo slides,window=_blank,role="btn-primary"] xref:prerequisites.adoc[Choose a walkthrough,role="btn-secondary"]
+--
 
-== Who this is for
+[.cta-sub]
+Two walkthroughs using OpenCode · 24 minutes combined
 
-*Presenters and platform engineers* run or adapt this demo.
-They operate `deploy-demo.sh`, submit the OpenCode qualification prompts, and control when charts are delivered to clusters.
-
-*Viewing audience* — Helm maintainers, GitOps operators, and security reviewers — want to see how offline chart qualification fits into a delivery workflow before a reviewer approves a merge or Argo CD syncs a release.
-
-== What the demo shows
-
-[cols="1,2,3",options="header"]
+[.walkthrough-cards,cols="1a,1a",frame=none,grid=none]
 |===
-|Walkthrough |Environment |Policy violations shown
+|
+[.card-inner]
+--
+*kind*
 
-|xref:walkthrough-kind.adoc[*Track A — kind*]
-|Local kind cluster
-|RBAC-001 (wildcard resources), RBAC-002 (wildcard verbs)
+See preflight flag wildcard RBAC.
+Review the fix, rerun to `PASS`, and verify the updated ClusterRole after Helm delivery.
 
-|xref:walkthrough-openshift.adoc[*Track B — OpenShift + Argo CD*]
-|OpenShift with Red Hat OpenShift GitOps
-|WORK-001 (privileged container), WORK-005 (hostPath volume)
+xref:walkthrough-kind.adoc[Run the kind walkthrough →]
+--
+
+|
+[.card-inner]
+--
+*OpenShift + Argo CD*
+
+Start with a Degraded app.
+See why the last-good revision matters, fix the chart, and verify the corrected revision after Argo CD syncs.
+
+xref:walkthrough-openshift.adoc[Run the OpenShift walkthrough →]
+--
 |===
 
-Each walkthrough is self-contained.
-For a combined 24-minute run, follow the xref:run-of-show.adoc[timed run-of-show].
+For platform engineers, Helm maintainers, and GitOps teams evaluating a policy check before delivery.
+
+== Why the baseline matters
+
+[cols="2,1,2",options="header"]
+|===
+|Comparison |Verdict |What it shows
+
+|Last good → broken
+|*BLOCK*
+|The candidate introduced policy violations relative to what was last deployed.
+
+|Broken → same broken chart
+|PASS
+|The findings are still reported, but marked `pre_existing: true` — the gate does not fire.
+|===
+
+The B3 control in the OpenShift walkthrough demonstrates this live.
+Freeze the last-good revision as `--from`. The baseline determines what counts as new.
 
 == Requirements
 
-=== Presenter prerequisites
+See xref:prerequisites.adoc[Prerequisites] for full install steps.
+The minimum required tools:
 
-[cols="1,1,2",options="header"]
+[cols="1,1",options="header"]
 |===
-|Tool |Minimum version |Notes
+|Tool |Version
 
-|`helm`
-|4.3.1
-|With `helm preflight` plugin v0.1.0 installed
+|`helm` + preflight plugin
+|4.3.1+ / v0.1.0
 
 |`conftest`
-|0.71.1
-|On PATH
+|0.71.1+
 
 |`opencode`
-|2.2.7
-|Configured with a working provider and model
-
-|`kubectl`
-|any
-|Cluster access via kubeconfig
-
-|`jq`
-|any
-|Report display
-
-|`git`
-|any
-|Chart extraction for Track B
+|2.2.7+
 |===
-
-Install the preflight plugin:
-
-[source,bash]
-----
-helm plugin install https://github.com/tosin2013/helm-agent-preflight
-----
-
-Locate the upstream skill file and export it for every OpenCode session:
-
-[source,bash]
-----
-export SKILL="$(helm env HELM_PLUGINS)/preflight/skills/helm-preflight/SKILL.md"
-----
-
-=== Track A — kind
-
-* A running kind cluster with context `kind-preflight-demo`
-* Presenter credential with rights to install a Helm release and create a ClusterRole in `preflight-kind` namespace
-
-=== Track B — OpenShift + Argo CD
-
-* OpenShift cluster with the Red Hat OpenShift GitOps operator installed
-* Argo CD instance in `openshift-gitops` namespace
-* Target namespace `preflight-gitops-demo` with a service account subject to the restricted SCC
-* Presenter sync permissions on the Argo CD Application
-
-== Repository layout
-
-[source]
-----
-charts/
-  rbac-reader/
-    good/        Track A baseline — explicit ClusterRole
-    wildcard/    Track A blocked candidate — wildcard rules
-    fixed/       Track A corrected candidate — adds configmaps
-  worker/        Track B — Argo CD watches this path
-gitops/
-  application.yaml   Argo CD Application template
-  appproject.yaml    Scoped AppProject
-docs/              Antora documentation (this site)
-presentation/      Marp slide deck
-reports/           Output directory for preflight JSON reports (gitignored)
-scripts/
-  deploy-demo.sh   Presenter entry point
-----
 
 == Key git SHAs for Track B
 
@@ -122,7 +88,7 @@ scripts/
 
 |`BROKEN_SHA`
 |`e891844`
-|worker v2 — adds `privileged: true` (WORK-001) + hostPath volume (WORK-005)
+|worker v2 — `privileged: true` (WORK-001) + hostPath volume (WORK-005)
 
 |`FIXED_SHA`
 |committed live by presenter after B2 PASS

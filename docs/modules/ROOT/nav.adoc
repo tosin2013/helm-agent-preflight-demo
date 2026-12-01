@@ -1,7 +1,13 @@
-* xref:index.adoc[Overview]
+.Run the demo
 * xref:prerequisites.adoc[Prerequisites]
-* xref:walkthrough-kind.adoc[Walkthrough A — kind]
-* xref:walkthrough-openshift.adoc[Walkthrough B — OpenShift + Argo CD]
-* xref:run-of-show.adoc[24-Minute Run-of-Show]
-* xref:qualification-reference.adoc[Qualification Reference]
-* xref:speaker-notes.adoc[Speaker Notes]
+* xref:walkthrough-kind.adoc[kind walkthrough]
+* xref:walkthrough-openshift.adoc[OpenShift + Argo CD walkthrough]
+
+.Present the demo
+* xref:run-of-show.adoc[Run-of-show]
+* xref:speaker-notes.adoc[Speaker notes]
+* https://tosin2013.github.io/helm-agent-preflight-demo/presentation/index.html[Presentation slides ↗,window=_blank]
+
+.Reference
+* xref:qualification-reference.adoc[Qualification reference]
+* xref:index.adoc[Overview]
