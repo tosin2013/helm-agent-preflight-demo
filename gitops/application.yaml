@@ -7,7 +7,7 @@ spec:
   project: preflight-demo
   source:
     repoURL: https://github.com/tosin2013/helm-agent-preflight-demo.git
-    targetRevision: REPLACE_WITH_FULL_DEMO_COMMIT_SHA
+    targetRevision: 29e4a8e
     path: charts/worker
     helm:
       releaseName: preflight-worker

@@ -1,191 +1,297 @@
 = Walkthrough B — OpenShift + Argo CD
-:description: Step-by-step Track B demo on OpenShift with Argo CD showing privileged workload detection, SCC rejection, and GitOps recovery.
+:description: Track B end-to-end on OpenShift with Argo CD — privileged workload, SCC rejection, qualification, and GitOps recovery.
 
-Track B runs the full BLOCK → fix → PASS loop on OpenShift with Argo CD using a privileged workload scenario.
-The demo opens with the Application already Degraded — the audience sees SCC rejection evidence before qualification begins.
-OpenCode is required. Run from the root of this repository.
+This walkthrough is self-contained.
+Complete xref:prerequisites.adoc[Prerequisites] first, then run every command below from the root of the cloned repo.
 
-== Framing
+== Environment variables
 
-Preflight qualifies local copies of the Helm chart in Git.
-It has no Argo CD integration, cluster access, or repair capability.
-Argo CD is the delivery mechanism; the presenter controls which Git revision reaches it.
-The before-merge gate is the workflow illustrated — the presenter enforces it manually in the demo.
+Set these once before starting.
+Replace `<your-ocp-context>` with your actual kubeconfig context name (run `kubectl config get-contexts` to find it).
 
-== Prerequisites
+[source,bash]
+----
+export SKILL="$(helm env HELM_PLUGINS)/helm-agent-preflight/skills/helm-preflight/SKILL.md"
+export POLICY_DIR="$(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego"
+export OCP_CONTEXT="<your-ocp-context>"    # e.g. admin/api-ocp-example-com:6443/admin
+export DEMO_NS="preflight-gitops-demo"
+export ARGO_NS="openshift-gitops"
+export RELEASE="preflight-worker"
+export KUBE_VERSION="1.37"
+export LAST_GOOD_SHA="29e4a8e"
+export BROKEN_SHA="e891844"
+----
 
-Before staging, confirm:
+Find your context name:
 
-* `gitops/application.yaml` has `targetRevision: REPLACE_WITH_FULL_DEMO_COMMIT_SHA` replaced with `29e4a8e` (the last-good SHA)
-* The `preflight-gitops-demo` namespace exists and the workload service account is subject to the restricted SCC
-* The Argo CD instance in `openshift-gitops` can reach the demo repository and render `charts/worker`
+[source,bash]
+----
+kubectl config get-contexts
+# or if logged in with oc:
+oc config current-context
+----
 
-== Stage
+Verify prerequisites:
 
-Apply the GitOps manifests, sync the last-good revision to Healthy, then advance to the broken revision:
+[source,bash]
+----
+ls "$SKILL" && echo "SKILL OK"
+ls "$POLICY_DIR" && echo "POLICY_DIR OK"
+kubectl --context "$OCP_CONTEXT" cluster-info && echo "cluster OK"
+kubectl --context "$OCP_CONTEXT" get namespace "$ARGO_NS" && echo "Argo CD namespace OK"
+kubectl --context "$OCP_CONTEXT" get namespace "$DEMO_NS" || \
+  oc --context "$OCP_CONTEXT" new-project "$DEMO_NS"
+----
+
+== Step 1 — Stage the demo opening state
+
+This applies the Argo CD manifests, syncs the last-good revision to Healthy, extracts the last-good chart locally, then advances to the broken revision.
+You are prompted to confirm before the Application is made Degraded.
 
 [source,bash]
 ----
 bash scripts/deploy-demo.sh openshift stage \
-  --context <your-ocp-context> \
-  --last-good-sha 29e4a8e \
-  --broken-sha e891844
+  --context       "$OCP_CONTEXT" \
+  --last-good-sha "$LAST_GOOD_SHA" \
+  --broken-sha    "$BROKEN_SHA"
 ----
 
-The script:
+After the script completes:
 
-. Applies `gitops/appproject.yaml` and `gitops/application.yaml` with `targetRevision: 29e4a8e`
-. Waits for the Application to reach Healthy
-. Extracts the last-good chart locally to `/tmp/preflight-demo/last-good/charts/worker`
-. Prompts for confirmation before advancing to the broken SHA
-. Triggers a manual sync to `e891844` and waits for Degraded
-. Prints SCC `FailedCreate` rejection events
+* The Argo CD Application (`preflight-worker`) is **Degraded** at SHA `e891844`
+* The last-good chart is extracted to `/tmp/preflight-demo/last-good/charts/worker`
+* SCC `FailedCreate` events are printed to the terminal
 
-The demo opens here — the Application is Degraded, replacement Pods are refused by the restricted SCC.
+NOTE: If the namespace does not have the GitOps operator's service account permissions, the Application may not be created. Check `oc get application -n $ARGO_NS` after staging.
 
-== Show the evidence
+== Step 2 — Show the evidence
 
-Before qualification, show the audience what happened:
+Before qualifying, show the audience why the Application is Degraded.
 
 [source,bash]
 ----
 # SCC rejection events
-oc --context <your-ocp-context> get events -n preflight-gitops-demo \
-  --field-selector reason=FailedCreate --sort-by=.lastTimestamp
+oc --context "$OCP_CONTEXT" get events -n "$DEMO_NS" \
+  --field-selector reason=FailedCreate \
+  --sort-by=.lastTimestamp | tail -10
 
 # Stalled rollout
-oc --context <your-ocp-context> get deployment -n preflight-gitops-demo
+oc --context "$OCP_CONTEXT" get deployment -n "$DEMO_NS"
+
+# Git diff — what changed between last-good and broken
+git diff "$LAST_GOOD_SHA" "$BROKEN_SHA" -- charts/worker/templates/deployment.yaml
 ----
 
-Then show the last-good vs broken Git diff:
+The diff shows two additions to the broken revision:
+* `privileged: true` in the container `securityContext`
+* A `hostPath` volume (`/tmp/demo-data`) and its mount
 
-[source,bash]
-----
-git diff 29e4a8e e891844 -- charts/worker/templates/deployment.yaml
-----
+== Step 3 — Qualify the broken candidate (B1)
 
-The diff adds `privileged: true` and a `hostPath` volume — a shortcut that the SCC rejects.
-
-== Qualify (OpenCode — B1)
+=== Option A — via OpenCode (demo path)
 
 [source,bash]
 ----
 KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- \
-  "Run helm preflight upgrade with \
-   --from /tmp/preflight-demo/last-good/charts/worker \
-   --to charts/worker --release-name preflight-worker \
-   --namespace preflight-gitops-demo --kube-version 1.37 \
-   --policy-dir $(helm env HELM_PLUGINS)/preflight/policies/rego \
-   --output-file reports/b1.json. Read the report, name each new finding \
-   with its rule ID and the object it applies to, and show the smallest \
-   diff that removes both violations."
+  "Run helm preflight upgrade with these exact flags:
+   --from /tmp/preflight-demo/last-good/charts/worker
+   --to charts/worker
+   --release-name preflight-worker
+   --namespace preflight-gitops-demo
+   --kube-version 1.37
+   --policy-dir $POLICY_DIR
+   --output-file reports/b1.json
+   Read the report, name each new finding with its rule ID and the object it
+   applies to, and show the smallest diff that removes both violations."
 ----
 
-Expected result:
-
-* Exit code 2
-* Verdict: *BLOCK*
-* `WORK-001` on `Deployment/preflight-worker-worker` — `pre_existing: false`
-* `WORK-005` on `Deployment/preflight-worker-worker` — `pre_existing: false`
-* Evidence: COMPLETE
-
-The agent proposes removing `privileged: true` and the `hostPath` volume and mount.
-The presenter reviews the diff, approves it, and applies it to `charts/worker/templates/deployment.yaml`.
-
-== B3 control (explanatory)
-
-Before requalifying, show why baseline choice matters.
-Run broken as both `--from` and `--to`:
+=== Option B — direct command
 
 [source,bash]
 ----
+preflight_exit=0
+helm preflight upgrade \
+  --from /tmp/preflight-demo/last-good/charts/worker \
+  --to   charts/worker \
+  --release-name "$RELEASE" \
+  --namespace "$DEMO_NS" \
+  --kube-version "$KUBE_VERSION" \
+  --policy-dir "$POLICY_DIR" \
+  --output-file reports/b1.json || preflight_exit=$?
+printf 'Exit %s\n' "$preflight_exit"
+jq '{verdict, fingerprint,
+     findings: [.security_findings[] | {rule_id, object, pre_existing}],
+     evidence: .evidence.completeness}' reports/b1.json
+----
+
+Expected:
+
+* Exit `2`
+* `"verdict": "BLOCK"`
+* `WORK-001` — `"pre_existing": false`
+* `WORK-005` — `"pre_existing": false`
+* `"evidence": "COMPLETE"`
+
+== Step 4 — B3 control (explanatory — why the baseline matters)
+
+Run broken as both `--from` and `--to` to show the audience what happens when the baseline is wrong:
+
+[source,bash]
+----
+preflight_exit=0
 helm preflight upgrade \
   --from charts/worker \
-  --to charts/worker \
-  --release-name preflight-worker \
-  --namespace preflight-gitops-demo \
-  --kube-version 1.37 \
-  --policy-dir "$(helm env HELM_PLUGINS)/preflight/policies/rego" \
-  --output-file reports/b3.json || printf 'Exit %s\n' $?
+  --to   charts/worker \
+  --release-name "$RELEASE" \
+  --namespace "$DEMO_NS" \
+  --kube-version "$KUBE_VERSION" \
+  --policy-dir "$POLICY_DIR" \
+  --output-file reports/b3.json || preflight_exit=$?
+printf 'Exit %s\n' "$preflight_exit"
 jq '{verdict, findings: [.security_findings[] | {rule_id, pre_existing}]}' reports/b3.json
 ----
 
-Expected: exit 0, PASS, both findings `pre_existing: true`.
+Expected: exit `0`, `"verdict": "PASS"`, both findings `"pre_existing": true`.
+
 The gate only blocks what the candidate *adds* relative to the baseline.
 Using the broken chart as its own baseline marks both violations as pre-existing — no block.
-This is why freezing the last-good revision as `--from` matters.
 
-== Requalify (OpenCode — B2)
+== Step 5 — Apply the fix
 
-After applying the approved patch:
+The agent proposes (or you apply directly) removing `privileged: true` and the `hostPath` volume:
+
+[source,bash]
+----
+# Review what the fix looks like before applying:
+git show HEAD:charts/worker/templates/deployment.yaml   # currently broken
+----
+
+Edit `charts/worker/templates/deployment.yaml`:
+
+* Remove `privileged: true` from the container `securityContext`
+* Remove the `volumes:` block with the `hostPath` entry
+* Remove the `volumeMounts:` block referencing `host-data`
+* Leave `DEMO_REVISION: "v2"` and all SCC-compatible settings in place
+
+Confirm the result renders one Deployment with no hostPath or privileged flag:
+
+[source,bash]
+----
+helm template test charts/worker | grep -E 'privileged|hostPath'
+# should return no output
+----
+
+== Step 6 — Requalify the fixed candidate (B2)
+
+=== Option A — via OpenCode
 
 [source,bash]
 ----
 KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- \
-  "Rerun helm preflight upgrade with \
-   --from /tmp/preflight-demo/last-good/charts/worker \
-   --to charts/worker --release-name preflight-worker \
-   --namespace preflight-gitops-demo --kube-version 1.37 \
-   --policy-dir $(helm env HELM_PLUGINS)/preflight/policies/rego \
-   --output-file reports/b2.json. Show verdict, fingerprint, diff summary, \
-   evidence completeness, and no_deployment_occurred."
+  "Rerun helm preflight upgrade with these exact flags:
+   --from /tmp/preflight-demo/last-good/charts/worker
+   --to charts/worker
+   --release-name preflight-worker
+   --namespace preflight-gitops-demo
+   --kube-version 1.37
+   --policy-dir $POLICY_DIR
+   --output-file reports/b2.json
+   Show verdict, fingerprint, diff summary, evidence completeness,
+   and no_deployment_occurred."
 ----
 
-Expected result:
+=== Option B — direct command
 
-* Exit code 0
-* Verdict: *PASS*
-* 1 modified resource: `Deployment/preflight-worker-worker`
-* 0 findings
-* Evidence: COMPLETE
-* `no_deployment_occurred: true`
+[source,bash]
+----
+preflight_exit=0
+helm preflight upgrade \
+  --from /tmp/preflight-demo/last-good/charts/worker \
+  --to   charts/worker \
+  --release-name "$RELEASE" \
+  --namespace "$DEMO_NS" \
+  --kube-version "$KUBE_VERSION" \
+  --policy-dir "$POLICY_DIR" \
+  --output-file reports/b2.json || preflight_exit=$?
+printf 'Exit %s\n' "$preflight_exit"
+jq '{verdict, fingerprint,
+     diff: (.diff_summary | {modified_count}),
+     findings: (.security_findings | length),
+     evidence: .evidence.completeness,
+     no_deployment: .run_metadata.no_deployment_occurred}' reports/b2.json
+----
 
-== Publish the fix and deliver
+Expected:
 
-The presenter commits the corrected chart and pushes:
+* Exit `0`
+* `"verdict": "PASS"`
+* `"modified_count": 1`
+* `"findings": 0`
+* `"evidence": "COMPLETE"`
+* `"no_deployment": true`
+
+== Step 7 — Publish the fix and deliver
+
+Commit and push the corrected chart, then trigger delivery:
 
 [source,bash]
 ----
 git add charts/worker/
 git commit -m "fix: remove privileged and hostPath from worker v2"
 git push origin main
-FIXED_SHA=$(git rev-parse HEAD)
+export FIXED_SHA=$(git rev-parse HEAD)
+echo "Fixed SHA: $FIXED_SHA"
 ----
-
-Then deliver via Argo CD:
 
 [source,bash]
 ----
 bash scripts/deploy-demo.sh openshift deliver \
-  --context <your-ocp-context> \
-  --report reports/b2.json \
-  --fixed-sha "$FIXED_SHA" \
-  --candidate charts/worker
+  --context    "$OCP_CONTEXT" \
+  --report     reports/b2.json \
+  --fixed-sha  "$FIXED_SHA" \
+  --candidate  charts/worker
 ----
 
 The script:
 
 . Validates the report (PASS, COMPLETE)
-. Verifies that the local chart contents match the fixed Git SHA byte-for-byte
-. Patches the Application `targetRevision` to `$FIXED_SHA`
-. Triggers a manual sync and waits for Healthy
+. Verifies that the local chart contents match the pushed SHA byte-for-byte
+. Patches the Argo CD Application `targetRevision` to `$FIXED_SHA`
+. Triggers a manual sync and waits for Healthy (10-minute timeout)
 . Prints pod Ready status and Application health
 
-After delivery, show the B1 BLOCK, B2 PASS, and fixed SHA side by side — three separate pieces of evidence for the same decision.
+== Step 8 — Confirm
 
-== Reset
+[source,bash]
+----
+oc --context "$OCP_CONTEXT" get application preflight-worker \
+  -n "$ARGO_NS" \
+  -o jsonpath='Health: {.status.health.status}{"\n"}Revision: {.status.sync.revision}{"\n"}'
 
-Restore the Degraded opening state for another rehearsal run:
+oc --context "$OCP_CONTEXT" get pods -n "$DEMO_NS"
+----
+
+Expected: Application shows `Healthy`, revision matches `$FIXED_SHA`, Pod is `Running`.
+
+Place the B1 BLOCK report, B2 PASS report, and the fixed SHA side by side —
+three separate pieces of evidence for the same decision.
+
+== Reset for another run
 
 [source,bash]
 ----
 bash scripts/deploy-demo.sh openshift reset \
-  --context <your-ocp-context> \
-  --broken-sha e891844
+  --context    "$OCP_CONTEXT" \
+  --broken-sha "$BROKEN_SHA"
 ----
 
-== Known gaps (verify in rehearsal)
+Also restore the working tree to the broken state for a full re-run:
 
-* *Worker image SCC*: `registry.access.redhat.com/ubi9/nginx-122:latest` must be digest-pinned and verified against the actual restricted SCC in `preflight-gitops-demo` before staging.
-* *Argo CD sync timing*: `Synced` and `Degraded` may not appear simultaneously. Wait for `FailedCreate` events before claiming Degraded state to the audience.
-* *`application.yaml` targetRevision*: Replace `REPLACE_WITH_FULL_DEMO_COMMIT_SHA` with `29e4a8e` before running stage.
+[source,bash]
+----
+git checkout "$BROKEN_SHA" -- charts/worker/
+----
+
+WARNING: This resets `charts/worker/` to the broken state in your working tree.
+Do not commit this directly to main — it is only for local rehearsal.
+Stash or discard it after rehearsal with `git checkout HEAD -- charts/worker/`.

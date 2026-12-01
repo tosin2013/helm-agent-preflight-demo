@@ -1,0 +1,185 @@
+= Prerequisites
+:description: Install every required tool and clone the demo repo before running either walkthrough.
+
+Follow these steps once before attempting either walkthrough.
+Every command is copy-pasteable on a Linux (amd64) or macOS (arm64/amd64) machine.
+
+== 1. Clone the demo repository
+
+[source,bash]
+----
+git clone https://github.com/tosin2013/helm-agent-preflight-demo.git
+cd helm-agent-preflight-demo
+----
+
+All walkthrough commands are run from the root of this directory.
+
+== 2. Install Helm 4.3.1+
+
+[source,bash]
+----
+# Linux amd64
+curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+helm version
+----
+
+Confirm the output starts with `version.BuildInfo{Version:"v4.3` or later.
+
+== 3. Install the preflight plugin
+
+[source,bash]
+----
+helm plugin install https://github.com/tosin2013/helm-agent-preflight
+helm plugin list
+----
+
+Confirm `preflight` appears in the list at version `0.1.0`.
+
+The plugin installs to `$(helm env HELM_PLUGINS)/helm-agent-preflight/`.
+
+== 4. Install Conftest 0.71.1+
+
+[source,bash]
+----
+# Linux amd64
+CONFTEST_VERSION=0.71.1
+curl -fsSL "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz" \
+  | tar -xz -C /usr/local/bin conftest
+conftest --version
+----
+
+macOS (Apple silicon):
+
+[source,bash]
+----
+brew install conftest
+----
+
+== 5. Install OpenCode
+
+[source,bash]
+----
+curl -fsSL https://opencode.ai/install | bash
+opencode --version
+----
+
+Configure a provider and model following the https://opencode.ai/docs/getting-started[OpenCode getting-started guide].
+Verify the configuration works before the demo session.
+
+== 6. Install jq and git
+
+Both are almost always pre-installed.
+Check with `jq --version` and `git --version`.
+If missing, use your system package manager (`dnf install jq git`, `brew install jq`, etc.).
+
+== 7. Set the SKILL variable
+
+Every OpenCode command in these walkthroughs uses `$SKILL` to point at the upstream preflight skill file.
+Set it in your shell before starting a walkthrough:
+
+[source,bash]
+----
+export SKILL="$(helm env HELM_PLUGINS)/helm-agent-preflight/skills/helm-preflight/SKILL.md"
+----
+
+Verify it resolves:
+
+[source,bash]
+----
+ls "$SKILL"
+----
+
+You should see the `SKILL.md` file listed.
+Add the `export` line to your shell profile if you want it permanent.
+
+== 8. Set the policy directory variable
+
+[source,bash]
+----
+export POLICY_DIR="$(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego"
+ls "$POLICY_DIR"
+----
+
+You should see `rbac.rego`, `workloads.rego`, and `hooks.rego`.
+
+== Track A only — kind cluster
+
+Install kind if you do not already have a cluster:
+
+[source,bash]
+----
+# Linux amd64
+[ -f /usr/local/bin/kind ] || \
+  curl -fsSL https://kind.sigs.k8s.io/dl/latest/kind-linux-amd64 -o /usr/local/bin/kind && \
+  chmod +x /usr/local/bin/kind
+kind version
+----
+
+Create the demo cluster:
+
+[source,bash]
+----
+kind create cluster --name preflight-demo
+kubectl config use-context kind-preflight-demo
+kubectl cluster-info --context kind-preflight-demo
+----
+
+NOTE: If kind uses the podman provider and `kind get clusters` errors with a template message, install kind v0.33+ which supports podman 6.x: `go install sigs.k8s.io/kind@latest`
+
+== Track B only — OpenShift cluster
+
+You need:
+
+* An OpenShift cluster with the Red Hat OpenShift GitOps operator installed
+* The `oc` CLI logged in: `oc login --token=<token> --server=<api-url>`
+* The target namespace created: `oc new-project preflight-gitops-demo`
+* Argo CD running in `openshift-gitops` namespace
+
+Find your kubeconfig context name:
+
+[source,bash]
+----
+kubectl config get-contexts
+# or
+oc config current-context
+----
+
+Use that value everywhere you see `--context` in the walkthrough.
+
+== Verify everything
+
+Run this check from the demo repo root before starting:
+
+[source,bash]
+----
+echo "=== Tool versions ==="
+helm version --short
+helm plugin list | grep preflight
+conftest --version
+opencode --version 2>/dev/null || echo "opencode: check path"
+jq --version
+git --version
+
+echo "=== Skill file ==="
+ls "$SKILL" && echo "SKILL OK" || echo "SKILL NOT FOUND — run: export SKILL=..."
+
+echo "=== Policy directory ==="
+ls "$POLICY_DIR" && echo "POLICY_DIR OK" || echo "POLICY_DIR NOT FOUND"
+
+echo "=== Offline A1 smoke test ==="
+preflight_exit=0
+helm preflight upgrade \
+  --from charts/rbac-reader/good \
+  --to   charts/rbac-reader/wildcard \
+  --release-name smoke-test --namespace smoke-test \
+  --kube-version 1.37 \
+  --policy-dir "$POLICY_DIR" \
+  --output-file /tmp/smoke-a1.json || preflight_exit=$?
+if [ "$preflight_exit" -eq 2 ]; then
+  echo "Smoke test PASSED — exit 2 BLOCK as expected"
+else
+  echo "Smoke test UNEXPECTED — exit $preflight_exit"
+fi
+----
+
+If the smoke test exits 2 with BLOCK, all tools are installed correctly and you are ready to run either walkthrough.

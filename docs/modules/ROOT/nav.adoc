@@ -1,4 +1,5 @@
 * xref:index.adoc[Overview]
+* xref:prerequisites.adoc[Prerequisites]
 * xref:walkthrough-kind.adoc[Walkthrough A — kind]
 * xref:walkthrough-openshift.adoc[Walkthrough B — OpenShift + Argo CD]
 * xref:run-of-show.adoc[24-Minute Run-of-Show]
