@@ -16,7 +16,7 @@ All walkthrough commands are run from the root of this directory.
 
 == 2. Install Helm 4.3.1+
 
-Linux (amd64):
+*Linux (amd64)*
 
 [source,bash]
 ----
@@ -26,9 +26,9 @@ tar -xz -C /usr/local/bin --strip-components=1 -f /tmp/helm.tar.gz linux-amd64/h
 helm version
 ----
 
-macOS:
+*macOS*
 
-[source,bash]
+[source,bash,subs=""]
 ----
 brew install helm
 ----
@@ -46,23 +46,23 @@ helm plugin list
 ----
 
 Confirm `preflight` appears in the list at version `0.1.0`.
-
 The plugin installs to `$(helm env HELM_PLUGINS)/helm-agent-preflight/`.
 
 == 4. Install Conftest 0.71.1+
 
+*Linux (amd64)*
+
 [source,bash]
 ----
-# Linux amd64
 CONFTEST_VERSION=0.71.1
 curl -fsSL "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz" \
   | tar -xz -C /usr/local/bin conftest
 conftest --version
 ----
 
-macOS (Apple silicon):
+*macOS*
 
-[source,bash]
+[source,bash,subs=""]
 ----
 brew install conftest
 ----

@@ -197,24 +197,25 @@ aside.nav,
   color: var(--ocean);
 }
 
-/* ── Code blocks — wing blue surface, clean white text ── */
+/* ── Code blocks — light surface, dark text (foreground + background set together) ── */
 .doc pre {
-  background: var(--wing) !important;   /* #1A3852 — readable mid-blue, not harsh */
-  border: none !important;
+  background: #F1F5F9 !important;
+  border: 1px solid #CBD5E1 !important;
   border-radius: var(--radius) !important;
-  padding: 1.1em 1.25em !important;
+  padding: 16px !important;
   overflow-x: auto;
-  box-shadow: 0 1px 3px rgba(8,32,51,0.1);
+  box-shadow: none;
 }
 
 .doc pre code {
   font-family: var(--mono);
-  font-size: 0.83em;
-  color: #E2EAF2;      /* chest white — clean and readable on wing blue */
+  font-size: 15px;
+  color: #0F172A;      /* dark slate — readable on #F1F5F9, no contrast issues */
   background: transparent;
   border: none;
   padding: 0;
-  line-height: 1.6;
+  line-height: 1.5;
+  white-space: pre;
 }
 
 .doc .listingblock .title {
@@ -223,6 +224,10 @@ aside.nav,
   color: var(--sky);
   margin-bottom: 0.4em;
 }
+
+/* Tighter margin on listing blocks that follow a bold platform label (p > strong only) */
+.doc .paragraph + .listingblock { margin-top: 0.4em; }
+.doc .listingblock + .paragraph { margin-top: 0.6em; }
 
 /* ── Admonitions ── */
 .doc .admonitionblock {
