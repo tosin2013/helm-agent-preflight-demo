@@ -6,49 +6,50 @@ style: |
   @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
   section {
     font-family: 'IBM Plex Sans', 'Liberation Sans', sans-serif;
-    background: #1a2234;
-    color: #cbd5e1;
+    background: #FFFFFF;
+    color: #082033;
   }
   section.lead {
-    background: #0f1d31;
+    background: #EFF5FA;
     text-align: center;
+    border-top: 5px solid #B86E08;
   }
-  section.lead h1 { color: #38bdf8; font-size: 2em; }
-  section.lead h2 { color: #94a3b8; font-size: 1.2em; font-weight: 400; }
-  section.block { background: #1f1522; border-left: 6px solid #fb7185; }
-  section.pass  { background: #0f1f18; border-left: 6px solid #4ade80; }
-  h1 { color: #cbd5e1; border-bottom: 1px solid #2a3a55; padding-bottom: 0.3em; }
-  h2 { color: #38bdf8; }
-  h3 { color: #94a3b8; }
+  section.lead h1 { color: #082033; font-size: 1.9em; }
+  section.lead h2 { color: #4D7A99; font-size: 1.1em; font-weight: 400; }
+  section.block { background: #FEF9F0; border-left: 5px solid #C94040; }
+  section.pass  { background: #F0FDF6; border-left: 5px solid #1A8F5A; }
+  h1 { color: #082033; border-bottom: 2px solid #B86E08; padding-bottom: 0.3em; }
+  h2 { color: #082033; }
+  h3 { color: #4D7A99; }
   code {
     font-family: 'IBM Plex Mono', monospace;
-    background: #131c2d;
+    background: #EFF5FA;
+    border: 1px solid #C8DCE9;
     border-radius: 3px;
     padding: 1px 5px;
-    color: #b0cce0;
+    color: #082033;
     font-size: 0.9em;
   }
   pre {
     font-family: 'IBM Plex Mono', monospace;
-    background: #0d1420;
-    border: 1px solid #2a3a55;
+    background: #082033;
     border-radius: 5px;
     padding: 1em;
     font-size: 0.72em;
-    color: #b0cce0;
+    color: #a8c8e8;
     line-height: 1.55;
   }
-  /* minimal syntax tokens — apply with <span> in code blocks */
-  .kw  { color: #38bdf8; }
-  .val { color: #fbbf24; }
-  .ok  { color: #4ade80; font-weight: 600; }
-  .err { color: #fb7185; font-weight: 600; }
+  .kw  { color: #B86E08; font-weight: 600; }
+  .val { color: #1A8F5A; }
+  .ok  { color: #1A8F5A; font-weight: 600; }
+  .err { color: #C94040; font-weight: 600; }
   table { width: 100%; border-collapse: collapse; font-size: 0.88em; }
-  th { background: #202b3d; color: #cbd5e1; padding: 0.5em 0.75em;
-       border-bottom: 1px solid #38bdf8; text-align: left; font-weight: 600; }
-  td { padding: 0.4em 0.75em; border-bottom: 1px solid #2a3a55; }
+  th { background: #082033; color: #E2EAF2; padding: 0.5em 0.75em;
+       text-align: left; font-weight: 600; }
+  td { padding: 0.4em 0.75em; border-bottom: 1px solid #C8DCE9; color: #082033; }
+  tr:nth-child(even) td { background: #F4F8FB; }
   .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5em; }
-  footer { color: #64748b; font-size: 0.7em; }
+  footer { color: #4D7A99; font-size: 0.7em; }
 ---
 
 <!-- class: lead -->

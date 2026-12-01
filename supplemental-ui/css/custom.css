@@ -1,20 +1,29 @@
-/* Pandion osprey palette — derived from mascot coloration */
+/* Pandion osprey — light theme
+   Ocean/wing tones become text and structure; amber eye stays as the accent */
 :root {
-  --ocean:      #082033;   /* deep water — main background */
-  --deep:       #0C2840;   /* sidebar */
-  --wing:       #1A3852;   /* raised surfaces, table headers, nav active */
-  --eye:        #C97B0A;   /* amber iris — accent, links, active indicator */
-  --eye-dim:    #A36208;   /* hover darken */
-  --chest:      #E2EAF2;   /* white chest plumage — primary text */
-  --sky:        #789BB8;   /* pale sky — secondary/muted text */
-  --pass:       #2DA870;
-  --pass-bg:    rgba(45,168,112,0.09);
-  --block:      #C94040;
-  --block-bg:   rgba(201,64,64,0.09);
-  --warn:       #C97B0A;
-  --warn-bg:    rgba(201,123,10,0.09);
-  --border:     #1A3852;
-  --border-soft:#112B44;
+  --ocean:      #082033;   /* text — the dark water, now ink on paper */
+  --deep:       #0C2840;   /* deep text / headings */
+  --wing:       #1A3852;   /* sidebar links, secondary text */
+  --eye:        #B86E08;   /* amber — accent, links, active indicator (darkened for AA on white) */
+  --eye-bright: #C97B0A;   /* amber on dark surfaces */
+  --chest:      #082033;   /* body text (reusing ocean as dark ink) */
+  --sky:        #4D7A99;   /* muted text */
+
+  --bg:         #FFFFFF;   /* content area */
+  --sidebar-bg: #EFF5FA;   /* pale dawn-water sidebar */
+  --navbar-bg:  #FFFFFF;
+  --surface:    #F4F8FB;   /* raised surfaces, table rows */
+  --code-bg:    #F0F5F9;   /* code block background */
+  --border:     #C8DCE9;
+  --border-soft:#E2EDF5;
+
+  --pass:       #1A8F5A;
+  --pass-bg:    #ECFDF5;
+  --block:      #C0392B;
+  --block-bg:   #FEF2F2;
+  --warn:       #B86E08;
+  --warn-bg:    #FFFBEB;
+
   --radius-sm:  3px;
   --radius:     5px;
   --font:       'IBM Plex Sans', 'Liberation Sans', system-ui, sans-serif;
@@ -25,7 +34,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 body {
-  background: var(--ocean);
+  background: var(--bg);
   color: var(--chest);
   font-family: var(--font);
   font-size: 15px;
@@ -35,8 +44,8 @@ body {
 
 /* ── Navbar ── */
 .navbar {
-  background: var(--deep) !important;
-  border-bottom: 1px solid var(--border-soft) !important;
+  background: var(--navbar-bg) !important;
+  border-bottom: 1px solid var(--border) !important;
   box-shadow: none !important;
   padding: 0 1.25rem;
 }
@@ -45,7 +54,7 @@ body {
   font-family: var(--font);
   font-weight: 600;
   font-size: 0.95rem;
-  color: var(--chest) !important;
+  color: var(--ocean) !important;
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -55,7 +64,6 @@ body {
 .navbar-burger { display: none !important; }
 .navbar a:hover { color: var(--eye) !important; }
 
-/* GitHub source link (injected by footer-scripts.hbs) */
 .navbar-source-link {
   display: flex;
   align-items: center;
@@ -67,7 +75,7 @@ body {
   border-radius: var(--radius-sm);
   transition: color 0.12s;
 }
-.navbar-source-link:hover { color: var(--chest) !important; }
+.navbar-source-link:hover { color: var(--ocean) !important; }
 .navbar-source-link svg { fill: currentColor; flex-shrink: 0; }
 
 /* ── Left sidebar ── */
@@ -75,16 +83,16 @@ body {
 .nav-panel,
 aside.nav-panel,
 .nav-container {
-  background: var(--deep) !important;
-  border-right: 1px solid rgba(255,255,255,0.05) !important;
+  background: var(--sidebar-bg) !important;
+  border-right: 1px solid var(--border) !important;
 }
 
-/* Group headings — sky color, sentence case, weight 500 */
+/* Group headings */
 .nav-panel-explore .nav-title,
 .nav-panel .nav-title {
   font-family: var(--font);
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
   color: var(--sky);
   letter-spacing: 0;
   text-transform: none;
@@ -92,12 +100,12 @@ aside.nav-panel,
   display: block;
 }
 
-/* Nav links at rest */
+/* Nav links */
 .nav-panel-explore .nav-link,
 .nav-panel .nav-link {
   font-family: var(--font);
   font-size: 13.5px;
-  color: var(--chest) !important;
+  color: var(--wing) !important;
   padding: 7px 14px;
   display: block;
   border-left: 2px solid transparent;
@@ -108,15 +116,15 @@ aside.nav-panel,
 
 .nav-panel-explore .nav-link:hover,
 .nav-panel .nav-link:hover {
-  color: var(--chest) !important;
-  background: rgba(255,255,255,0.05) !important;
+  color: var(--ocean) !important;
+  background: rgba(8,32,51,0.04) !important;
 }
 
-/* Active — amber left line, wing background */
+/* Active — amber left line, pale tint */
 .nav-panel-explore .nav-item.is-current-page > .nav-link,
 .nav-panel .nav-item.is-current-page > .nav-link {
-  background: rgba(201,123,10,0.12) !important;
-  color: var(--chest) !important;
+  background: rgba(184,110,8,0.08) !important;
+  color: var(--ocean) !important;
   border-left-color: var(--eye) !important;
   font-weight: 500;
 }
@@ -125,11 +133,11 @@ aside.nav-panel,
 .nav-panel .version-menu-toggle,
 .home-link { color: var(--sky) !important; }
 .nav-panel-explore .version-menu-toggle:hover,
-.home-link:hover { color: var(--chest) !important; }
+.home-link:hover { color: var(--ocean) !important; }
 
 /* ── Toolbar / breadcrumbs ── */
 .toolbar {
-  background: var(--ocean) !important;
+  background: var(--bg) !important;
   border-bottom: 1px solid var(--border-soft) !important;
   box-shadow: none !important;
 }
@@ -138,7 +146,7 @@ aside.nav-panel,
 .breadcrumbs .current { color: var(--eye) !important; font-size: 0.8rem; }
 
 /* ── Main content ── */
-.doc { background: var(--ocean); color: var(--chest); }
+.doc { background: var(--bg); color: var(--chest); }
 .doc p { max-width: 70ch; }
 
 .doc h1, .doc h2, .doc h3, .doc h4 {
@@ -146,40 +154,41 @@ aside.nav-panel,
   font-weight: 600;
   line-height: 1.25;
   margin-top: 2em;
-  color: var(--chest);
+  color: var(--ocean);
 }
 
 .doc h1 {
   font-size: 1.65rem;
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 0.5em;
+  border-bottom: 2px solid var(--eye);
+  padding-bottom: 0.4em;
   margin-top: 0;
 }
 
-.doc h2 { font-size: 1.15rem; color: var(--chest); }
+.doc h2 { font-size: 1.15rem; }
 .doc h3 { font-size: 0.95rem; color: var(--sky); }
 
 .doc a { color: var(--eye); text-decoration: none; }
-.doc a:hover { color: var(--eye-dim); text-decoration: underline; text-underline-offset: 2px; }
+.doc a:hover { text-decoration: underline; text-underline-offset: 2px; }
 
 /* ── Inline code ── */
 .doc code {
   font-family: var(--mono);
   font-size: 0.82em;
-  background: var(--wing);
-  border: 1px solid var(--border-soft);
+  background: var(--code-bg);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 1px 5px;
-  color: var(--chest);
+  color: var(--ocean);
 }
 
-/* ── Code blocks ── */
+/* ── Code blocks — dark on light for clear terminal feel ── */
 .doc pre {
-  background: var(--wing) !important;
-  border: 1px solid var(--border) !important;
+  background: var(--ocean) !important;
+  border: none !important;
   border-radius: var(--radius) !important;
   padding: 1.1em 1.25em !important;
   overflow-x: auto;
+  box-shadow: 0 1px 4px rgba(8,32,51,0.12);
 }
 
 .doc pre code {
@@ -212,7 +221,7 @@ aside.nav-panel,
   padding: 0.9em 1em;
   font-family: var(--mono);
   font-size: 0.72em;
-  font-weight: 500;
+  font-weight: 600;
   letter-spacing: 0.03em;
   white-space: nowrap;
   vertical-align: top;
@@ -221,15 +230,15 @@ aside.nav-panel,
 .doc .admonitionblock td.content {
   padding: 0.9em 1em;
   font-size: 0.9em;
-  color: var(--chest);
+  color: var(--ocean);
   vertical-align: top;
 }
 
-.doc .admonitionblock.note   { background: rgba(201,123,10,0.07); border-left-color: var(--eye); }
+.doc .admonitionblock.note   { background: #FFF8EE; border-left-color: var(--eye); }
 .doc .admonitionblock.note   td.icon { color: var(--eye); }
-.doc .admonitionblock.tip    { background: var(--pass-bg);  border-left-color: var(--pass); }
+.doc .admonitionblock.tip    { background: var(--pass-bg); border-left-color: var(--pass); }
 .doc .admonitionblock.tip    td.icon { color: var(--pass); }
-.doc .admonitionblock.warning{ background: var(--warn-bg);  border-left-color: var(--warn); }
+.doc .admonitionblock.warning{ background: var(--warn-bg); border-left-color: var(--warn); }
 .doc .admonitionblock.warning td.icon { color: var(--warn); }
 .doc .admonitionblock.caution{ background: var(--block-bg); border-left-color: var(--block); }
 .doc .admonitionblock.caution td.icon { color: var(--block); }
@@ -240,32 +249,34 @@ aside.nav-panel,
   border-collapse: collapse;
   font-size: 0.88rem;
   margin: 1.2em 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
 }
 
 .doc table thead th {
-  background: var(--wing);
-  color: var(--chest);
+  background: var(--ocean);
+  color: #E2EAF2;
   font-weight: 600;
   font-size: 0.78rem;
   padding: 0.6em 0.9em;
-  border-bottom: 1px solid var(--eye);
   text-align: left;
 }
 
+.doc table tbody tr:nth-child(even) { background: var(--surface); }
 .doc table tbody tr { border-bottom: 1px solid var(--border-soft); }
-.doc table tbody tr:hover { background: rgba(255,255,255,0.03); }
-.doc table td { padding: 0.5em 0.9em; color: var(--chest); vertical-align: top; }
+.doc table td { padding: 0.5em 0.9em; color: var(--ocean); vertical-align: top; }
 
 /* ── TOC ── */
-.toc-menu { background: var(--ocean) !important; border-left: 1px solid var(--border-soft) !important; }
+.toc-menu { background: var(--bg) !important; border-left: 1px solid var(--border-soft) !important; }
 .toc-menu .toc-link { color: var(--sky) !important; font-size: 0.8rem; }
 .toc-menu .toc-link:hover,
 .toc-menu .toc-link.is-active { color: var(--eye) !important; }
 
 /* ── Footer ── */
 .footer {
-  background: var(--deep) !important;
-  border-top: 1px solid var(--border-soft) !important;
+  background: var(--sidebar-bg) !important;
+  border-top: 1px solid var(--border) !important;
   color: var(--sky) !important;
   font-size: 0.8rem;
 }
@@ -300,11 +311,11 @@ aside.nav-panel,
   font-size: 0.9rem;
   text-decoration: none !important;
   background: var(--eye);
-  color: var(--ocean) !important;
+  color: #fff !important;
   border: 2px solid var(--eye);
   transition: background 0.12s;
 }
-.doc a.btn-primary:hover { background: var(--eye-dim); border-color: var(--eye-dim); }
+.doc a.btn-primary:hover { background: var(--ocean); border-color: var(--ocean); }
 
 .doc a.btn-secondary {
   display: inline-block;
@@ -318,7 +329,7 @@ aside.nav-panel,
   border: 2px solid var(--eye);
   transition: background 0.12s;
 }
-.doc a.btn-secondary:hover { background: rgba(201,123,10,0.1); }
+.doc a.btn-secondary:hover { background: rgba(184,110,8,0.06); }
 
 /* CTA subtitle */
 .cta-sub p { color: var(--sky); font-size: 0.85rem; margin: 0.25rem 0 1.5rem; }
@@ -326,7 +337,7 @@ aside.nav-panel,
 /* ── Homepage: walkthrough cards ── */
 .walkthrough-cards { border: none !important; }
 .walkthrough-cards td {
-  background: var(--deep) !important;
+  background: var(--surface) !important;
   border: 1px solid var(--border) !important;
   border-radius: var(--radius) !important;
   padding: 1.25rem 1.5rem !important;
@@ -335,8 +346,8 @@ aside.nav-panel,
 .walkthrough-cards td strong:first-child {
   display: block;
   font-size: 1rem;
-  color: var(--chest);
+  color: var(--ocean);
   margin-bottom: 0.5rem;
 }
-.walkthrough-cards td p { color: var(--sky); font-size: 0.88rem; max-width: none; }
+.walkthrough-cards td p { color: var(--wing); font-size: 0.88rem; max-width: none; }
 .walkthrough-cards td a { display: inline-block; margin-top: 0.75rem; font-weight: 600; font-size: 0.85rem; color: var(--eye) !important; }
