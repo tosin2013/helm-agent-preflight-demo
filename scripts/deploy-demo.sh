@@ -268,8 +268,12 @@ kind_deliver() {
   validate_pass_report "$report"
   verify_report_matches_chart "$report" "$candidate"
 
-  info "Delivering qualified candidate '$candidate' as release '$release'..."
-  helm upgrade "$release" "$candidate" \
+  # Use the path the report recorded — not the caller-supplied candidate —
+  # so delivery is always bound to the exact qualified artifact.
+  local qualified_path
+  qualified_path=$(jq -r '.inputs.to_chart.path' "$report")
+  info "Delivering qualified chart '$qualified_path' as release '$release'..."
+  helm upgrade "$release" "$qualified_path" \
     --kube-context "$ctx" \
     --namespace "$ns" \
     --wait --timeout 90s
@@ -339,6 +343,15 @@ openshift_stage() {
 
   wait_for_argo_health "$ctx" "$argo_ns" "$OCP_ARGO_APP" "Healthy" 300
 
+  # Confirm the applied SHA matches last-good intent — health alone is not sufficient
+  local applied_sha
+  applied_sha=$(kubectl --context "$ctx" get application "$OCP_ARGO_APP" \
+    -n "$argo_ns" -o jsonpath='{.status.sync.revision}' 2>/dev/null || echo "unknown")
+  if [[ "$applied_sha" != "$last_good_sha"* ]]; then
+    die "Application synced to unexpected SHA '$applied_sha', expected '$last_good_sha'. Re-run openshift stage."
+  fi
+  ok "Last-good SHA $last_good_sha is Healthy and confirmed synced."
+
   # Extract last-good chart locally for qualification
   extract_git_chart "$last_good_sha" "charts/worker" "$extract_dir"
   ok "Last-good chart available at: $extract_dir/charts/worker"
@@ -380,8 +393,8 @@ openshift_deliver() {
   check_prerequisites
   check_context "$ctx"
   validate_pass_report "$report"
-
-  # Verify local chart content matches the fixed Git SHA
+  # Chain: (1) PASS+COMPLETE, (2) local chart matches report hash, (3) local chart matches git SHA
+  verify_report_matches_chart "$report" "$candidate_dir"
   verify_chart_content_matches_git "$candidate_dir" "$fixed_sha" "charts/worker"
 
   # Confirm application is not already at the fixed SHA (guard against accidental re-delivery)

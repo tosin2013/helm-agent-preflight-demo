@@ -16,20 +16,32 @@ All walkthrough commands are run from the root of this directory.
 
 == 2. Install Helm 4.3.1+
 
+Linux (amd64):
+
 [source,bash]
 ----
-# Linux amd64
-curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 | bash
+curl -fsSL -o /tmp/helm.tar.gz \
+  https://get.helm.sh/helm-v4.3.1-linux-amd64.tar.gz
+tar -xz -C /usr/local/bin --strip-components=1 -f /tmp/helm.tar.gz linux-amd64/helm
 helm version
+----
+
+macOS:
+
+[source,bash]
+----
+brew install helm
 ----
 
 Confirm the output starts with `version.BuildInfo{Version:"v4.3` or later.
 
 == 3. Install the preflight plugin
 
+Helm 4 requires `--force-update` when installing plugins from a VCS (Git) source:
+
 [source,bash]
 ----
-helm plugin install https://github.com/tosin2013/helm-agent-preflight
+helm plugin install https://github.com/tosin2013/helm-agent-preflight --force-update
 helm plugin list
 ----
 

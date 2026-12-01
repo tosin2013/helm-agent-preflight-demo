@@ -3,28 +3,52 @@ marp: true
 theme: default
 paginate: true
 style: |
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
   section {
-    font-family: 'Red Hat Text', 'Liberation Sans', sans-serif;
-    background: #1a1a2e;
-    color: #e0e0e0;
+    font-family: 'IBM Plex Sans', 'Liberation Sans', sans-serif;
+    background: #1a2234;
+    color: #cbd5e1;
   }
   section.lead {
-    background: #0f3460;
+    background: #0f1d31;
     text-align: center;
   }
-  section.lead h1 { color: #e94560; font-size: 2.2em; }
-  section.lead h2 { color: #a8dadc; font-size: 1.3em; font-weight: normal; }
-  section.block { background: #2d1515; border-left: 6px solid #e94560; }
-  section.pass  { background: #0d2d0d; border-left: 6px solid #4caf50; }
-  h1 { color: #e94560; }
-  h2 { color: #a8dadc; }
-  code { background: #2a2a3e; border-radius: 4px; padding: 2px 6px; }
-  pre  { background: #2a2a3e; border-radius: 6px; padding: 1em; font-size: 0.75em; }
-  table { width: 100%; border-collapse: collapse; }
-  th { background: #0f3460; color: #a8dadc; padding: 0.5em; }
-  td { padding: 0.4em 0.6em; border-bottom: 1px solid #333; }
+  section.lead h1 { color: #38bdf8; font-size: 2em; }
+  section.lead h2 { color: #94a3b8; font-size: 1.2em; font-weight: 400; }
+  section.block { background: #1f1522; border-left: 6px solid #fb7185; }
+  section.pass  { background: #0f1f18; border-left: 6px solid #4ade80; }
+  h1 { color: #cbd5e1; border-bottom: 1px solid #2a3a55; padding-bottom: 0.3em; }
+  h2 { color: #38bdf8; }
+  h3 { color: #94a3b8; }
+  code {
+    font-family: 'IBM Plex Mono', monospace;
+    background: #131c2d;
+    border-radius: 3px;
+    padding: 1px 5px;
+    color: #b0cce0;
+    font-size: 0.9em;
+  }
+  pre {
+    font-family: 'IBM Plex Mono', monospace;
+    background: #0d1420;
+    border: 1px solid #2a3a55;
+    border-radius: 5px;
+    padding: 1em;
+    font-size: 0.72em;
+    color: #b0cce0;
+    line-height: 1.55;
+  }
+  /* minimal syntax tokens — apply with <span> in code blocks */
+  .kw  { color: #38bdf8; }
+  .val { color: #fbbf24; }
+  .ok  { color: #4ade80; font-weight: 600; }
+  .err { color: #fb7185; font-weight: 600; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.88em; }
+  th { background: #202b3d; color: #cbd5e1; padding: 0.5em 0.75em;
+       border-bottom: 1px solid #38bdf8; text-align: left; font-weight: 600; }
+  td { padding: 0.4em 0.75em; border-bottom: 1px solid #2a3a55; }
   .columns { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5em; }
-  footer { color: #666; font-size: 0.7em; }
+  footer { color: #64748b; font-size: 0.7em; }
 ---
 
 <!-- class: lead -->
@@ -68,7 +92,7 @@ The report is the decision artifact; delivery is a separate step the presenter a
 | **Presenters / platform engineers** | Terminal — qualification commands, OpenCode prompts, deploy script |
 | **Helm maintainers** | RBAC gate: wildcard rules blocked before cluster delivery |
 | **GitOps operators** | Before-merge gate: broken chart never reaches Argo CD |
-| **Security reviewers** | Signed report with fingerprint, pre_existing flag, evidence completeness |
+| **Security reviewers** | JSON report with a SHA-256 fingerprint, pre_existing flag, evidence completeness |
 
 <!-- 
 Speaker: Everyone sees the same evidence — the report.
@@ -86,6 +110,68 @@ RBAC escalation: a ClusterRole candidate with wildcard rules blocks, gets fixed,
 Privileged workload: an already-Degraded GitOps application shows SCC rejection, the chart is qualified, corrected, and Argo CD recovers to Healthy.
 
 Both walkthroughs require OpenCode. The demo opens on a *failing run* — no slides first.
+
+---
+
+<!--
+  ┌─────────────────────────────────────────────────────┐
+  │  LIVE DEMO SLIDES  — show slides 3–5 during the run │
+  │  Slides 6+ are the appendix (full walkthrough deck) │
+  └─────────────────────────────────────────────────────┘
+-->
+
+## The qualification boundary
+
+`helm preflight upgrade` runs **offline** — no cluster, no deployment.
+
+- Renders baseline and candidate with `helm template`
+- Diffs parsed Kubernetes resources
+- Evaluates diff against Rego policies via Conftest
+- Writes a versioned JSON report: **PASS / BLOCK / INDETERMINATE**
+
+`"no_deployment_occurred": true` is recorded in every report.
+The report decides. Helm or Argo CD delivers separately, after human approval.
+
+<!-- Show after A1 BLOCK. Speaker: "The tool ran offline. The cluster was never touched." -->
+
+---
+
+## Why the baseline matters
+
+| Baseline | `--to` | Verdict | Explanation |
+|----------|--------|---------|-------------|
+| Last-good | Broken | **BLOCK** | Two new violations introduced |
+| Broken | Broken | PASS | Both violations pre-existing — gate does not fire |
+
+The B3 control demonstrates this live.
+**Freeze the last-good revision as `--from`.** The baseline is what determines what counts as new.
+
+<!-- Show after B3. Speaker: "A PASS coexists with existing violations. The gate only blocks what the candidate adds." -->
+
+---
+
+## Three pieces of evidence
+
+| Step | Evidence |
+|------|----------|
+| Qualification | B1 BLOCK report — fingerprint, findings, `no_deployment: true` |
+| Human approval | Presenter applies patch, commits, pushes fixed SHA |
+| Delivery | B2 PASS report + Argo CD Healthy at matching SHA |
+
+Each piece is independent. The report does not cause delivery — the presenter does.
+
+A required preflight check can stop this chart before merge.
+
+<!-- Show at close. Speaker: "Three independent pieces of evidence for the same decision." -->
+
+---
+
+<!-- class: lead -->
+
+## Appendix — full walkthrough deck
+
+The slides that follow cover both tracks in detail.
+Reference during rehearsal; use the three slides above during the live run.
 
 ---
 
@@ -348,8 +434,8 @@ charts/worker (broken) ──→ merge ──→ Argo CD Degraded ✗
 ```
 
 <!-- 
-Speaker: "With preflight gating the change before merge, the broken chart never reaches Argo CD at all.
-That opening failure is what happens without the gate."
+Speaker: "A required preflight check can stop this chart before merge.
+The opening failure is what happens when the check is optional or skipped."
 -->
 
 ---

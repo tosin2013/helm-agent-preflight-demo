@@ -4,6 +4,8 @@
 A 24-minute live demo of https://github.com/tosin2013/helm-agent-preflight[helm-agent-preflight] showing two BLOCK → fix → PASS qualification loops driven by OpenCode.
 The demo opens on a failing preflight run — no slides first.
 
+xref:prerequisites.adoc[Run the demo →] · https://tosin2013.github.io/helm-agent-preflight-demo/presentation/index.html[View the presentation ↗,window=_blank]
+
 == Who this is for
 
 *Presenters and platform engineers* run or adapt this demo.

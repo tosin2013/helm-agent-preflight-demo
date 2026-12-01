@@ -71,8 +71,11 @@ body {
 .navbar-source-link:hover { color: var(--accent) !important; }
 .navbar-source-link svg { fill: currentColor; flex-shrink: 0; }
 
-/* ── Left navigation panel ── */
-.nav-panel-explore {
+/* ── Left navigation panel — broad selectors to override Antora default light sidebar ── */
+.nav-panel-explore,
+.nav-panel,
+aside.nav-panel,
+.nav-container {
   background: var(--surface) !important;
   border-right: 1px solid var(--border) !important;
 }
@@ -86,20 +89,24 @@ body {
   padding-top: 1.25rem;
 }
 
-.nav-panel-explore .nav-link {
-  color: var(--muted) !important;
+/* Use --text (not --muted) for all nav links — #cbd5e1 on #202b3d is ~8:1 contrast */
+.nav-panel-explore .nav-link,
+.nav-panel .nav-link {
+  color: var(--text) !important;
   font-size: 0.85rem;
   padding: 0.3rem 0.75rem;
   border-radius: var(--radius-sm);
   transition: color 0.12s, background 0.12s;
 }
 
-.nav-panel-explore .nav-link:hover {
-  color: var(--text) !important;
+.nav-panel-explore .nav-link:hover,
+.nav-panel .nav-link:hover {
+  color: var(--accent) !important;
   background: rgba(255,255,255,0.04) !important;
 }
 
-.nav-panel-explore .nav-item.is-current-page > .nav-link {
+.nav-panel-explore .nav-item.is-current-page > .nav-link,
+.nav-panel .nav-item.is-current-page > .nav-link {
   color: var(--accent) !important;
   background: rgba(56,189,248,0.1) !important;
   font-weight: 500;
@@ -241,7 +248,7 @@ body {
 
 .doc table thead th {
   background: var(--surface);
-  color: var(--muted);
+  color: var(--text);
   font-weight: 500;
   font-size: 0.75rem;
   letter-spacing: 0.01em;
