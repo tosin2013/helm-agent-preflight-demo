@@ -22,10 +22,18 @@ spec:
           command: ["sleep", "infinity"]
           env:
             - name: DEMO_REVISION
-              value: "v1"
+              value: "v2"
           securityContext:
+            privileged: true
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]
             seccompProfile:
               type: RuntimeDefault
+          volumeMounts:
+            - name: host-data
+              mountPath: /host-data
+      volumes:
+        - name: host-data
+          hostPath:
+            path: /tmp/demo-data
