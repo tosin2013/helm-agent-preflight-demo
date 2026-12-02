@@ -18,21 +18,14 @@ spec:
     spec:
       containers:
         - name: worker
-          image: registry.access.redhat.com/ubi9/nginx-122:latest
+          image: registry.access.redhat.com/ubi9/ubi-minimal:latest
+          command: ["sleep", "infinity"]
           env:
             - name: DEMO_REVISION
-              value: "v2"
+              value: "v1"
           securityContext:
-            privileged: true
             allowPrivilegeEscalation: false
             capabilities:
               drop: ["ALL"]
             seccompProfile:
               type: RuntimeDefault
-          volumeMounts:
-            - name: host-data
-              mountPath: /host-data
-      volumes:
-        - name: host-data
-          hostPath:
-            path: /tmp/demo-data
