@@ -377,20 +377,12 @@ The B2 `fingerprint` links the second and third: the deliver script verified tha
 [source,bash]
 ----
 bash scripts/deploy-demo.sh openshift reset \
-  --context    "$OCP_CONTEXT" \
-  --broken-sha "$BROKEN_SHA"
+  --context       "$OCP_CONTEXT" \
+  --broken-sha    "$BROKEN_SHA" \
+  --last-good-sha "$LAST_GOOD_SHA"
 ----
 
-Also restore the working tree to the broken state for a full re-run:
-
-[source,bash]
-----
-git checkout "$BROKEN_SHA" -- charts/worker/
-----
-
-WARNING: This resets `charts/worker/` to the broken state in your working tree.
-Do not commit this directly to main — it is only for local rehearsal.
-Stash or discard it after rehearsal with `git checkout HEAD -- charts/worker/`.
+This restores the Application to `Degraded` at `$BROKEN_SHA`, resets `charts/worker/` in the working tree to the broken state, and re-extracts the last-good chart to `/tmp/preflight-demo/last-good/` if a `--last-good-sha` is supplied.
 
 == Taking this further
 

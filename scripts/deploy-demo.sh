@@ -7,7 +7,7 @@
 #   deploy-demo.sh kind    reset   --context CTX [--namespace NS] [--release NAME]
 #   deploy-demo.sh openshift stage   --context CTX --last-good-sha SHA --broken-sha SHA [--argo-ns NS] [--demo-ns NS]
 #   deploy-demo.sh openshift deliver --context CTX --report FILE --fixed-sha SHA [--argo-app NAME] [--argo-ns NS] [--demo-ns NS]
-#   deploy-demo.sh openshift reset   --context CTX --broken-sha SHA [--argo-app NAME] [--argo-ns NS]
+#   deploy-demo.sh openshift reset   --context CTX --broken-sha SHA [--last-good-sha SHA] [--argo-app NAME] [--argo-ns NS]
 #
 # Constraints:
 #   - Never publishes to Git
@@ -423,7 +423,8 @@ openshift_deliver() {
 }
 
 openshift_reset() {
-  local ctx="$1" argo_ns="$2" argo_app="$3" broken_sha="$4"
+  local ctx="$1" argo_ns="$2" argo_app="$3" broken_sha="$4" last_good_sha="${5:-}"
+  local extract_dir="/tmp/preflight-demo/last-good"
 
   header "openshift reset"
   check_prerequisites
@@ -433,7 +434,20 @@ openshift_reset() {
   argo_sync "$ctx" "$argo_ns" "$argo_app" "$broken_sha"
   wait_for_argo_health "$ctx" "$argo_ns" "$argo_app" "Degraded" 300
 
-  ok "openshift reset complete — Application is Degraded at $broken_sha."
+  info "Restoring charts/worker working tree to $broken_sha..."
+  git -C "$REPO_DIR" checkout "$broken_sha" -- charts/worker/
+  ok "charts/worker restored to $broken_sha."
+
+  if [[ -n "$last_good_sha" ]]; then
+    extract_git_chart "$last_good_sha" "charts/worker" "$extract_dir"
+    ok "Last-good chart re-extracted at $extract_dir/charts/worker"
+  elif [[ -d "$extract_dir/charts/worker" ]]; then
+    ok "Last-good chart present at $extract_dir/charts/worker."
+  else
+    warn "Last-good chart not found at $extract_dir/charts/worker. Pass --last-good-sha to re-extract, or re-run openshift stage."
+  fi
+
+  ok "openshift reset complete — Application is Degraded at $broken_sha, working tree restored."
 }
 
 # ---------------------------------------------------------------------------
@@ -503,7 +517,7 @@ case "$PLATFORM" in
         ;;
       reset)
         [[ -n "$BROKEN_SHA" ]] || die "--broken-sha is required for openshift reset."
-        openshift_reset "$CTX" "$ARGO_NS" "$ARGO_APP" "$BROKEN_SHA"
+        openshift_reset "$CTX" "$ARGO_NS" "$ARGO_APP" "$BROKEN_SHA" "$LAST_GOOD_SHA"
         ;;
       *) die "Unknown mode '$MODE' for platform 'openshift'. Use: stage|deliver|reset" ;;
     esac

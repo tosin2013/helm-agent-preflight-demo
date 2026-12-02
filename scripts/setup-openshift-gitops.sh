@@ -120,9 +120,9 @@ if [[ $total -eq 0 || $total -ne $running ]]; then
 fi
 
 # ---------------------------------------------------------------------------
-# Step 4 — Create demo namespace
+# Step 4 — Create demo namespace and grant Argo CD access
 # ---------------------------------------------------------------------------
-header "Step 4 — Ensure demo namespace exists"
+header "Step 4 — Ensure demo namespace and RBAC"
 
 if $OC get namespace "$DEMO_NS" &>/dev/null; then
   ok "Namespace '$DEMO_NS' already exists."
@@ -130,6 +130,21 @@ else
   info "Creating namespace '$DEMO_NS'..."
   $OC create namespace "$DEMO_NS"
   ok "Namespace '$DEMO_NS' created."
+fi
+
+# The Argo CD application controller must be able to create/update resources
+# in the demo namespace. Without this RoleBinding the sync fails with:
+# "deployments.apps is forbidden: User cannot create resource in namespace"
+ARGOCD_SA="system:serviceaccount:${ARGO_NS}:openshift-gitops-argocd-application-controller"
+if $OC get rolebinding argocd-application-controller -n "$DEMO_NS" &>/dev/null; then
+  ok "Argo CD RoleBinding already exists in '$DEMO_NS'."
+else
+  info "Granting Argo CD application controller admin access to '$DEMO_NS'..."
+  $OC create rolebinding argocd-application-controller \
+    --clusterrole=admin \
+    --serviceaccount="${ARGO_NS}:openshift-gitops-argocd-application-controller" \
+    -n "$DEMO_NS"
+  ok "RoleBinding created — Argo CD can now manage resources in '$DEMO_NS'."
 fi
 
 # ---------------------------------------------------------------------------
