@@ -30,6 +30,12 @@ kubectl config get-contexts "$KUBECONTEXT" && echo "context OK"
 
 == Step 1 — Stage the cluster
 
+[NOTE]
+====
+Staging installs the *baseline* chart — the reference state that `--from` will point to in every qualification command below.
+Preflight computes the diff between this running release and whatever candidate you pass as `--to`.
+====
+
 Install the good RBAC chart.
 This sets the baseline state that preflight compares against.
 
@@ -39,33 +45,116 @@ bash scripts/deploy-demo.sh kind stage \
   --context "$KUBECONTEXT"
 ----
 
-Expected output ends with the live ClusterRole showing explicit `pods` and `services` with `get`, `list`, `watch` verbs.
+Expected output ends with the live ClusterRole showing explicit `pods` and `services` with `get`, `list`, `watch` verbs — no wildcards, no `configmaps` yet.
 
 == Step 2 — Qualify the wildcard candidate (A1)
 
-=== Option A — via OpenCode (demo path)
+[NOTE]
+====
+This qualification runs entirely offline.
+The tool renders both charts with `helm template`, diffs the resulting Kubernetes resource objects, then evaluates the diff against the RBAC policies.
+No cluster is contacted.
+The wildcard chart introduces violations the baseline did not have — expect a *BLOCK* verdict.
+====
 
-Open a new terminal.
-`KUBECONFIG=/dev/null` prevents preflight from reaching the cluster during qualification.
+=== Send this prompt to your AI assistant
+
+Copy the command below and run it in your terminal.
+The AI will run `helm preflight upgrade`, read the report, explain every finding, and propose the smallest fix.
 
 [source,bash]
 ----
-export SKILL="$(helm env HELM_PLUGINS)/helm-agent-preflight/skills/helm-preflight/SKILL.md"
-
 KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- \
-  "Run helm preflight upgrade with these exact flags:
-   --from charts/rbac-reader/good
-   --to charts/rbac-reader/wildcard
-   --release-name preflight-kind
-   --namespace preflight-kind
-   --kube-version 1.37
-   --policy-dir $POLICY_DIR
-   --output-file reports/a1.json
-   Read the report, name each new finding with its rule ID and the object it
-   applies to, and show the smallest diff that would make it pass."
+  "Run helm preflight upgrade with --from charts/rbac-reader/good \
+   --to charts/rbac-reader/wildcard --release-name preflight-kind \
+   --namespace preflight-kind --kube-version 1.37 \
+   --policy-dir $POLICY_DIR \
+   --output-file reports/a1.json. Read the report, name each new finding \
+   with its rule ID and the object it applies to, and show the smallest \
+   diff that would make it pass."
 ----
 
-=== Option B — direct command (without OpenCode)
+[TIP]
+====
+*Using a different AI tool?*
+Paste the text inside the quotes directly into Claude Code, Cursor, GitHub Copilot, or any chat window.
+The prompt is self-contained — it includes every flag the AI needs.
+====
+
+=== What the AI does and says
+
+The AI runs `helm preflight upgrade` as a command, then reads the JSON report.
+Here is an example of what it says:
+
+----
+Before running the tool: I'm about to run `helm preflight upgrade` offline.
+It will render both charts with `helm template`, diff the Kubernetes resource
+objects, then evaluate the diff against security policies. It never contacts
+the cluster.
+
+[runs the command — exit code 2]
+
+Preflight Verdict: BLOCK — upgrade must not proceed
+
+Fingerprint: 5b8e3872...aeb6420
+No deployment occurred: confirmed — the tool never touched the cluster
+
+What the diff found — 1 object modified:
+
+The candidate chart replaced explicit, scoped RBAC rules with full wildcards:
+
+  Field       Baseline (good)              Candidate (wildcard)
+  apiGroups   [""]                         ["*"]
+  resources   ["pods", "services"]         ["*"]
+  verbs        ["get", "list", "watch"]    ["*"]
+
+Security Findings — both are pre_existing: false (the candidate introduced them):
+
+  [CRITICAL] RBAC-001 → ClusterRole/preflight-kind-reader
+    Wildcard (*) in resources grants access to all resource types
+
+  [CRITICAL] RBAC-002 → ClusterRole/preflight-kind-reader
+    Wildcard (*) in verbs grants all operations
+
+Smallest fix:
+
+  rules:
+    - apiGroups:
+  -     - "*"
+  +     - ""
+      resources:
+  -     - "*"
+  +     - pods
+  +     - services
+      verbs:
+  -     - "*"
+  +     - get
+  +     - list
+  +     - watch
+
+Evidence: COMPLETE — all checks ran, nothing was skipped.
+----
+
+=== Verify these things in the response
+
+* Exit code `2`
+* Verdict: `BLOCK`
+* `RBAC-001` on `ClusterRole/preflight-kind-reader` — `pre_existing: false`
+* `RBAC-002` on `ClusterRole/preflight-kind-reader` — `pre_existing: false`
+* Evidence: `COMPLETE`
+* `no_deployment_occurred: true`
+
+[NOTE]
+====
+Both findings show `pre_existing: false`.
+This means *the candidate* introduced these violations — the baseline (`good`) did not have them.
+That is what triggers the BLOCK.
+If a violation had existed in the baseline, it would appear as `pre_existing: true` and the gate would not fire for it.
+====
+
+=== Without an AI assistant
+
+If you prefer to run the tool directly and read the JSON yourself:
 
 [source,bash]
 ----
@@ -84,26 +173,11 @@ jq '{verdict, fingerprint,
      evidence: .evidence.completeness}' reports/a1.json
 ----
 
-Expected:
-
-* Exit `2`
-* `"verdict": "BLOCK"`
-* `RBAC-001` — `"pre_existing": false`
-* `RBAC-002` — `"pre_existing": false`
-* `"evidence": "COMPLETE"`
-
-The wildcard candidate sets `apiGroups`, `resources`, and `verbs` all to `["*"]`.
-Both rules fire because the candidate introduced wildcards the baseline did not have.
-
 == Step 3 — Apply the fix
 
-The agent proposes (or you apply directly) restoring explicit rules and adding `configmaps`:
-
-[source,yaml]
-----
-# charts/rbac-reader/fixed/templates/rbac.yaml is already present in the repo.
-# Inspect it to confirm the fix:
-----
+The agent proposes restoring explicit rules and adding `configmaps`.
+The fixed chart is already committed in this repo at `charts/rbac-reader/fixed`.
+Inspect it to confirm:
 
 [source,bash]
 ----
@@ -121,28 +195,64 @@ rules:
 ----
 
 No wildcards. `configmaps` is added — the original intent of the change.
-The fix is already committed in this repo; in a real workflow you would apply and commit the agent's proposed patch.
+In a real workflow you would apply and commit the agent's proposed patch before moving on.
 
 == Step 4 — Requalify the fixed candidate (A2)
 
-=== Option A — via OpenCode
+=== Send this prompt to your AI assistant
 
 [source,bash]
 ----
 KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- \
-  "Rerun helm preflight upgrade with these exact flags:
-   --from charts/rbac-reader/good
-   --to charts/rbac-reader/fixed
-   --release-name preflight-kind
-   --namespace preflight-kind
-   --kube-version 1.37
-   --policy-dir $POLICY_DIR
-   --output-file reports/a2.json
-   Show the verdict, fingerprint, diff summary, evidence completeness,
-   and no_deployment_occurred."
+  "Rerun helm preflight upgrade with --from charts/rbac-reader/good \
+   --to charts/rbac-reader/fixed --release-name preflight-kind \
+   --namespace preflight-kind --kube-version 1.37 \
+   --policy-dir $POLICY_DIR \
+   --output-file reports/a2.json. Show the verdict, fingerprint, \
+   diff summary, evidence completeness, and no_deployment_occurred."
 ----
 
-=== Option B — direct command
+=== What the AI does and says
+
+----
+[runs the command — exit code 0]
+
+Preflight Verdict: PASS
+
+The upgrade may proceed. No new violations were found.
+
+Fingerprint: 163a4db9...3c3d4db
+Include this in your deployment record — it is proof that this exact pair
+of charts was qualified in this run.
+
+No Deployment Occurred: true — confirmed.
+The tool never touched the cluster during this check.
+
+Diff Summary:
+  Added: 0  |  Modified: 1  |  Removed: 0
+
+What changed: ClusterRole/preflight-kind-reader
+  Baseline (good):   resources = ["pods", "services"]
+  Candidate (fixed): resources = ["pods", "services", "configmaps"]
+  Verbs unchanged:   ["get", "list", "watch"] — no wildcards
+
+Security Findings: none — zero findings. No RBAC wildcards or other
+policy violations detected in the candidate chart.
+
+Evidence: COMPLETE — all checks ran successfully, nothing was skipped.
+----
+
+=== Verify these things in the response
+
+* Exit code `0`
+* Verdict: `PASS`
+* `modified_count: 1`
+* Zero security findings
+* Evidence: `COMPLETE`
+* `no_deployment_occurred: true`
+* A fingerprint is present — record it
+
+=== Without an AI assistant
 
 [source,bash]
 ----
@@ -163,16 +273,19 @@ jq '{verdict, fingerprint,
      no_deployment: .run_metadata.no_deployment_occurred}' reports/a2.json
 ----
 
-Expected:
-
-* Exit `0`
-* `"verdict": "PASS"`
-* `"modified_count": 1`
-* `"findings": 0`
-* `"evidence": "COMPLETE"`
-* `"no_deployment": true`
-
 == Step 5 — Deliver
+
+[NOTE]
+====
+Before running `helm upgrade`, the deliver script enforces three checks:
+
+. `verdict` = `PASS`
+. `evidence.completeness` = `COMPLETE`
+. The chart directory on disk has the same SHA-256 hash the preflight tool recorded
+
+If the chart was modified after A2 qualification, the hash will not match and delivery is blocked.
+The `fingerprint` in the A2 report is what ties the qualified chart to what actually gets deployed.
+====
 
 The deliver command validates the report (PASS, COMPLETE, chart hash) before running `helm upgrade`.
 
@@ -188,7 +301,7 @@ Expected output:
 
 * "Chart hash matches report" — the chart has not changed since A2
 * `helm upgrade` runs and exits cleanly
-* Helm history shows revision 2 (`rbac-reader-2.0.1`)
+* Helm history shows the new revision (`rbac-reader-2.0.1`)
 * Live ClusterRole includes `configmaps` with `get`, `list`, `watch`
 
 == Step 6 — Confirm
@@ -204,6 +317,16 @@ The report records `no_deployment_occurred: true`.
 Helm history records the separate real upgrade.
 Two independent pieces of evidence for the same decision.
 
+[NOTE]
+====
+The A2 report and the Helm history are independent evidence for the same upgrade decision.
+
+* The report (written *before* delivery, offline) proves the upgrade was pre-qualified — `no_deployment_occurred: true` guarantees the tool never touched the cluster.
+* The Helm history (written *after* delivery) proves what was actually applied.
+
+These two records together close the gap between "we checked it" and "we deployed it."
+====
+
 == Reset for another run
 
 [source,bash]
@@ -211,4 +334,4 @@ Two independent pieces of evidence for the same decision.
 bash scripts/deploy-demo.sh kind reset --context "$KUBECONTEXT"
 ----
 
-This restores the good baseline (revision 1 rules) so the walkthrough can be repeated.
+This restores the good baseline so the walkthrough can be repeated from Step 1.

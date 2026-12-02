@@ -1,5 +1,6 @@
 .Run the demo
 * xref:prerequisites.adoc[Prerequisites]
+* xref:how-it-works.adoc[How it works]
 * xref:walkthrough-kind.adoc[kind walkthrough]
 * xref:walkthrough-openshift.adoc[OpenShift + Argo CD walkthrough]
 

@@ -1,0 +1,155 @@
+= How it works
+:description: Understand the qualification pipeline, the role of OpenCode, and what the report fields mean before running either walkthrough.
+
+Before running a walkthrough, read this page once.
+It covers the four concepts that are non-obvious on first contact: what "offline" means, what `--from` and `--to` represent, how OpenCode fits into the tool, and what the report fields prove.
+
+== The mental model
+
+`helm preflight upgrade` runs a three-step pipeline with no cluster access:
+
+. *Render* — runs `helm template` on both charts to produce raw Kubernetes resource objects
+. *Diff* — compares the rendered objects to identify what the upgrade adds, modifies, or removes
+. *Evaluate* — runs OPA/Rego policies against the diff using Conftest and writes a JSON report
+
+The result is deterministic: the same two charts always produce the same verdict.
+The tool proves it never touched a cluster by writing `run_metadata.no_deployment_occurred: true` into every report.
+
+== Offline qualification
+
+You will see `KUBECONFIG=/dev/null` in every OpenCode command in these walkthroughs:
+
+[source,bash]
+----
+KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- "..."
+----
+
+This is intentional.
+Pointing `KUBECONFIG` at `/dev/null` makes it impossible for the tool to reach a cluster during qualification.
+That is what "offline" means here — the check is reproducible on a laptop, in CI, or in an air-gapped environment with no cluster access needed.
+
+The direct `helm preflight upgrade` commands (without an AI assistant) do not need `KUBECONFIG=/dev/null` because the tool uses `--kube-version` for Kubernetes schema validation only, not for cluster communication.
+
+== Baseline vs candidate
+
+[cols="1,3",options="header"]
+|===
+|Flag |What it means
+
+|`--from`
+|The *baseline* — what is currently deployed on the cluster (the installed release state).
+Preflight renders this chart and uses its resource objects as the reference point.
+
+|`--to`
+|The *candidate* — what you want to upgrade to.
+Preflight renders this chart and diffs it against the baseline.
+|===
+
+The diff captures only the *delta* introduced by the candidate.
+
+[cols="1,2",options="header"]
+|===
+|Finding field |Meaning
+
+|`pre_existing: false`
+|The candidate introduced this violation; the baseline did not have it.
+*The gate fires for this.*
+
+|`pre_existing: true`
+|This violation existed in the baseline before the candidate was introduced.
+*The gate does not fire for this.*
+|===
+
+This is why the baseline matters: a wrong `--from` produces a wrong verdict.
+Track B demonstrates this in the B3 control step: running the broken chart as its own baseline marks both violations as pre-existing, returning PASS.
+Not because the chart is safe, but because the gate measures regressions — not absolute state.
+
+== Using an AI assistant
+
+The walkthroughs include prompts you can send to any AI assistant that can run commands on your machine.
+You do not need a specific tool — whatever AI you already use works.
+
+Here is the idea: instead of running `helm preflight upgrade` yourself and reading the JSON output, you describe what you want in plain English.
+The AI runs the command, reads the report, and tells you what it found and how to fix it — in language your audience can follow, not raw JSON.
+
+This demo uses https://opencode.ai[OpenCode] as the AI assistant.
+The same prompts work with any AI that can invoke shell commands, including:
+
+* https://claude.ai/code[Claude Code] (Anthropic's CLI — what you are using if you are running this walkthrough with Claude)
+* https://cursor.com[Cursor] (AI code editor)
+* GitHub Copilot in VS Code or JetBrains
+* Any chat window where you paste the prompt and read the output yourself
+
+[NOTE]
+====
+*What is an AI assistant doing here, exactly?*
+
+It is not reading your chart files and forming an opinion.
+It runs `helm preflight upgrade` as a real command, reads the JSON report the tool writes, and narrates what the tool decided.
+The tool makes the security decision.
+The AI explains it.
+
+The `$SKILL` file (`SKILL.md` from the plugin) is what enforces this.
+It tells the AI exactly how to invoke the tool, which report fields to read, and what it must never do — such as inferring a verdict by reading YAML instead of running the tool.
+Without `$SKILL`, an AI might skip the tool and give you its opinion of the chart.
+With it, the AI is constrained to the tool's output.
+====
+
+The command shape for OpenCode is:
+
+[source,bash]
+----
+KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- "your prompt here"
+----
+
+`KUBECONFIG=/dev/null` prevents the AI session from accidentally reading live cluster state during the offline qualification step.
+The underlying `helm preflight upgrade` command does not contact the cluster regardless — `--kube-version` is used for Kubernetes schema validation only.
+But setting `KUBECONFIG=/dev/null` makes this guarantee visible and enforces it at the session level.
+
+If you are using a different AI tool, paste the prompt text directly into its chat or command interface.
+The prompts in the walkthroughs are self-contained — they include all the flags the AI needs.
+
+== Reading the report
+
+Every report includes three fields that constitute the audit trail:
+
+[cols="1,3",options="header"]
+|===
+|Field |What it proves
+
+|`fingerprint`
+|A cryptographic identifier for this specific run — this exact pair of charts, this exact tool version, this exact timestamp.
+The deliver script verifies that the chart on disk matches the chart the fingerprint was computed over.
+Include this in your deployment record.
+
+|`evidence.completeness`
+|`"COMPLETE"` means both render paths succeeded and all policy checks ran — nothing was skipped.
+`"PARTIAL"` means something failed mid-run; treat the result as INDETERMINATE and do not proceed.
+
+|`run_metadata.no_deployment_occurred`
+|`true` is a hard guarantee written by the tool — it never called `helm upgrade` or any cluster API during qualification.
+This is not a promise or an inference; it is a field the tool sets only after completing its pipeline without cluster access.
+|===
+
+== The gate
+
+Qualification and delivery are two separate operations:
+
+* *Qualification* — `helm preflight upgrade` (offline, run directly or via an AI assistant)
+* *Delivery* — `helm upgrade` on kind, or Argo CD sync on OpenShift (run after human authorization)
+
+The deliver script enforces three checks before touching the cluster:
+
+. `verdict` = `PASS`
+. `evidence.completeness` = `COMPLETE`
+. The chart directory on disk has the same SHA-256 hash as the one recorded in the report
+
+If any check fails, the script exits without running `helm upgrade` or patching the Argo CD Application.
+The fingerprint is what links the qualified chart to the delivered chart — proving that what was checked is exactly what was deployed.
+
+== Next steps
+
+Ready to run the walkthroughs?
+
+* xref:walkthrough-kind.adoc[Track A — kind cluster (RBAC escalation)]
+* xref:walkthrough-openshift.adoc[Track B — OpenShift + Argo CD (privileged workload)]

@@ -104,7 +104,7 @@ KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- \
   "Run helm preflight upgrade with --from charts/rbac-reader/good \
    --to charts/rbac-reader/wildcard --release-name preflight-kind \
    --namespace preflight-kind --kube-version 1.37 \
-   --policy-dir $(helm env HELM_PLUGINS)/preflight/policies/rego \
+   --policy-dir $(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego \
    --output-file reports/a1.json. Read the report, name each new finding \
    with its rule ID and the object it applies to, and show the smallest \
    diff that would make it pass."
@@ -121,7 +121,7 @@ KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- \
   "Rerun helm preflight upgrade with --from charts/rbac-reader/good \
    --to charts/rbac-reader/fixed --release-name preflight-kind \
    --namespace preflight-kind --kube-version 1.37 \
-   --policy-dir $(helm env HELM_PLUGINS)/preflight/policies/rego \
+   --policy-dir $(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego \
    --output-file reports/a2.json. Show the verdict, fingerprint, \
    diff summary, evidence completeness, and no_deployment_occurred."
 ```
@@ -171,7 +171,7 @@ KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- \
   "Run helm preflight upgrade with --from /tmp/preflight-demo/last-good/charts/worker \
    --to charts/worker --release-name preflight-worker \
    --namespace preflight-gitops-demo --kube-version 1.37 \
-   --policy-dir $(helm env HELM_PLUGINS)/preflight/policies/rego \
+   --policy-dir $(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego \
    --output-file reports/b1.json. Read the report, name each new finding, \
    and show the smallest diff that removes both violations."
 ```
@@ -187,7 +187,7 @@ helm preflight upgrade \
   --from charts/worker --to charts/worker \
   --release-name preflight-worker --namespace preflight-gitops-demo \
   --kube-version 1.37 \
-  --policy-dir "$(helm env HELM_PLUGINS)/preflight/policies/rego" \
+  --policy-dir "$(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego" \
   --output-file reports/b3.json || printf 'Exit %s\n' $?
 ```
 
@@ -200,7 +200,7 @@ KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- \
   "Rerun helm preflight upgrade with --from /tmp/preflight-demo/last-good/charts/worker \
    --to charts/worker --release-name preflight-worker \
    --namespace preflight-gitops-demo --kube-version 1.37 \
-   --policy-dir $(helm env HELM_PLUGINS)/preflight/policies/rego \
+   --policy-dir $(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego \
    --output-file reports/b2.json. Show verdict, fingerprint, diff summary, \
    evidence completeness, and no_deployment_occurred."
 ```
@@ -294,7 +294,7 @@ helm preflight upgrade \
   --release-name "$RELEASE_NAME" \
   --namespace "$TARGET_NAMESPACE" \
   --kube-version "$KUBE_VERSION" \
-  --policy-dir "$(helm env HELM_PLUGINS)/preflight/policies/rego" \
+  --policy-dir "$(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego" \
   --output-file "$REPORT" || preflight_exit=$?
 printf 'Exit %s\n' "$preflight_exit"
 jq '{verdict, fingerprint,

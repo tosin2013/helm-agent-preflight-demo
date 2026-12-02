@@ -45,6 +45,16 @@ kubectl --context "$OCP_CONTEXT" get namespace "$DEMO_NS" || \
 
 == Step 1 — Stage the demo opening state
 
+[NOTE]
+====
+Staging does two things:
+
+. It syncs the Argo CD Application to the *last-good revision* (`29e4a8e`) and extracts that chart to `/tmp/preflight-demo/last-good/charts/worker` — this becomes the `--from` baseline for B1 and B2 qualification.
+. After your confirmation, it advances the Application to the *broken revision* (`e891844`), which OpenShift rejects with SCC `FailedCreate` events.
+
+The broken revision is already in git history — no changes are needed before staging.
+====
+
 This applies the Argo CD manifests, syncs the last-good revision to Healthy, extracts the last-good chart locally, then advances to the broken revision.
 You are prompted to confirm before the Application is made Degraded.
 
@@ -87,6 +97,19 @@ The diff shows two additions to the broken revision:
 * A `hostPath` volume (`/tmp/demo-data`) and its mount
 
 == Step 3 — Qualify the broken candidate (B1)
+
+[NOTE]
+====
+The `--from` path points to the *extracted last-good chart* at `/tmp/preflight-demo/last-good/charts/worker`, not to the current cluster state.
+Preflight renders both charts offline — the Degraded Application on the cluster has no effect on the qualification result.
+
+The broken revision adds two violations relative to the last-good baseline:
+
+* `privileged: true` in the container security context (WORK-001)
+* A `hostPath` volume at `/tmp/demo-data` (WORK-005)
+
+Both are introduced by the candidate and absent from the baseline, so both will appear with `"pre_existing": false`.
+====
 
 === Option A — via OpenCode (demo path)
 
@@ -133,6 +156,17 @@ Expected:
 * `"evidence": "COMPLETE"`
 
 == Step 4 — B3 control (explanatory — why the baseline matters)
+
+[NOTE]
+====
+This step shows what happens when the baseline is wrong.
+Using the broken chart as its own `--from` means both violations already existed in the "baseline" — so both are marked `pre_existing: true` and the tool returns PASS.
+
+This is not a false negative.
+The gate measures *regressions your candidate introduces* relative to the baseline — not the absolute security state.
+The lesson: always use the last-known-good revision as `--from`.
+A wrong baseline produces a meaningless verdict.
+====
 
 Run broken as both `--from` and `--to` to show the audience what happens when the baseline is wrong:
 
@@ -232,6 +266,13 @@ Expected:
 
 == Step 7 — Publish the fix and deliver
 
+[NOTE]
+====
+The commit and push happen *after* B2 PASS but *before* delivery.
+The deliver script uses `diff -r` to verify that your local chart content matches the pushed SHA byte-for-byte.
+This is how the B2 fingerprint is tied to what Argo CD actually syncs — the tool qualified exactly what was committed.
+====
+
 Commit and push the corrected chart, then trigger delivery:
 
 [source,bash]
@@ -275,6 +316,15 @@ Expected: Application shows `Healthy`, revision matches `$FIXED_SHA`, Pod is `Ru
 
 Place the B1 BLOCK report, B2 PASS report, and the fixed SHA side by side —
 three separate pieces of evidence for the same decision.
+
+[NOTE]
+====
+* B1 report — proves the broken revision was caught before it reached the cluster
+* B2 report — proves the fixed chart was pre-qualified offline (`no_deployment_occurred: true`)
+* Argo CD sync history — proves what was actually delivered to the cluster
+
+The B2 `fingerprint` links the second and third: the deliver script verified that the chart Argo CD synced is exactly what the tool qualified.
+====
 
 == Reset for another run
 

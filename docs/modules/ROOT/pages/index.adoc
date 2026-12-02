@@ -10,7 +10,13 @@ https://tosin2013.github.io/helm-agent-preflight-demo/presentation/index.html[Vi
 --
 
 [.cta-sub]
-Two walkthroughs using OpenCode · 24 minutes combined
+Two walkthroughs · AI-assisted qualification · 24 minutes combined
+
+[NOTE]
+====
+New to this tool?
+Read xref:how-it-works.adoc[How it works] first — it explains offline qualification, what `--from` and `--to` represent, how OpenCode fits in, and what the report fields prove.
+====
 
 [.walkthrough-cards,cols="1a,1a",frame=none,grid=none]
 |===
