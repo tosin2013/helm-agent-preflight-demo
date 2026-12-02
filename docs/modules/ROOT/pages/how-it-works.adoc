@@ -155,6 +155,15 @@ regardless — `--kube-version` is used for Kubernetes schema validation only.
 But setting `KUBECONFIG=/dev/null` makes this guarantee explicit and
 enforces it at the session level.
 
+[NOTE]
+====
+`--kube-version` does not need to match your cluster's actual Kubernetes version.
+The walkthroughs use `1.37` on a cluster running `1.35` — that is intentional.
+You can set it higher than your cluster to validate forward-compatibility,
+or set it to exactly your cluster's version to match what the API server enforces.
+Run `oc version` or `kubectl version` to find your cluster's Kubernetes version.
+====
+
 If you are using a different AI tool, paste the prompt text directly into
 its chat or command interface.
 The walkthroughs include the full prompts with all flags for that path.
