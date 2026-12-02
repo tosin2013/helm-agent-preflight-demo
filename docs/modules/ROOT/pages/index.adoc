@@ -23,28 +23,42 @@ New to the mechanics?
 xref:how-it-works.adoc[How it works] explains offline qualification, what `--from` and `--to` represent, and what the report fields prove.
 ====
 
-[.walkthrough-cards,cols="1a,1a",frame=none,grid=none]
+[.walkthrough-cards,cols="1a,1a,1a",frame=none,grid=none]
 |===
 |
 [.card-inner]
 --
-*kind*
+*Track A — kind*
 
-See preflight flag wildcard RBAC.
-Review the fix, rerun to `PASS`, and verify the updated ClusterRole after Helm delivery.
+Developer + Security.
+See preflight flag wildcard RBAC before a PR is submitted.
+Run offline on a laptop — no cluster access needed.
 
-xref:walkthrough-kind.adoc[Run the kind walkthrough →]
+xref:walkthrough-kind.adoc[Run Track A →]
 --
 
 |
 [.card-inner]
 --
-*OpenShift + Argo CD*
+*Track B — OpenShift + Argo CD*
 
-Start with a Degraded app.
-See why the last-good revision matters, fix the chart, and verify the corrected revision after Argo CD syncs.
+Incident + Delivery chain.
+Start with a Degraded GitOps application.
+See how qualification evidence ties the fix to the delivered revision.
 
-xref:walkthrough-openshift.adoc[Run the OpenShift walkthrough →]
+xref:walkthrough-openshift.adoc[Run Track B →]
+--
+
+|
+[.card-inner]
+--
+*Track C — CI _(coming soon)_*
+
+Chart maintainer.
+Qualify charts in GitHub Actions before publishing.
+Dogfood, breaking change detection, Artifact Hub quality gate.
+
+xref:walkthrough-ci.adoc[Preview Track C →]
 --
 |===
 

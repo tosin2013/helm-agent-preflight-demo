@@ -1,0 +1,78 @@
+= Walkthrough C — Chart maintainer CI
+:description: Track C — qualify charts in CI before publishing. Dogfood, breaking change detection, and Artifact Hub quality gate. No cluster required.
+
+[NOTE]
+====
+*This walkthrough is a placeholder.*
+Track C is planned but not yet fully implemented.
+The concepts are documented; the Rego policies for breaking change detection are an open contribution opportunity in the upstream plugin.
+
+What exists today is captured in xref:walkthrough-kind.adoc#_taking_this_further[Track A — Taking this further].
+====
+
+== Who this is for
+
+Chart authors publishing to Artifact Hub, Helm Hub, or internal chart repositories.
+Not operators running charts — the people writing and releasing them.
+
+== What Track C shows
+
+| Story | What it demonstrates |
+|---|---|
+| *Dogfood* | The https://github.com/tosin2013/helm-agent-preflight[helm-agent-preflight] plugin qualifies its own example charts in CI before each release. The tool that runs the gate also passes through it. |
+| *Breaking change detection* | A Rego policy flags immutable field mutations (`$.spec.selector`, `$.spec.volumeClaimTemplates`) before `helm upgrade` fails mid-flight. Offline, before any cluster is touched. |
+| *Artifact Hub quality gate* | A chart release is blocked if the candidate introduces a new policy violation relative to the previous release. The fingerprinted PASS report becomes the release artifact. |
+
+== Why no cluster is needed
+
+Track C runs entirely in GitHub Actions.
+`KUBECONFIG=/dev/null` is not needed — the CI runner has no cluster credentials.
+`helm preflight upgrade` uses `--kube-version` for schema validation only; it never contacts a cluster regardless.
+
+This is the purest form of the offline guarantee: policy decisions made in a runner with no cloud credentials, no VPN, no cluster access.
+
+== Planned cues
+
+[cols="1,2,2,2",options="header"]
+|===
+|Cue |`--from` |`--to` |Expected
+
+|C1 — RBAC escalation (BLOCK)
+|`examples/rbac-escalation/baseline`
+|`examples/rbac-escalation/candidate`
+|exit 2, BLOCK, RBAC-001+002 new
+
+|C2 — Privileged container (BLOCK)
+|`examples/privileged-container/baseline`
+|`examples/privileged-container/candidate`
+|exit 2, BLOCK, WORK-001+005 new
+
+|C3 — Safe upgrade (PASS)
+|`examples/safe-upgrade/baseline`
+|`examples/safe-upgrade/candidate`
+|exit 0, PASS, 0 findings
+
+|C4 — Breaking change (BLOCK) ⚠️
+|`examples/selector-change/baseline`
+|`examples/selector-change/candidate`
+|exit 2, BLOCK — immutable selector changed
+
+|===
+
+NOTE: C4 requires new chart fixtures and a Rego policy for immutable field detection, neither of which exists yet in the upstream plugin.
+See https://github.com/tosin2013/helm-agent-preflight[helm-agent-preflight] to contribute.
+
+== What exists today
+
+A working GitHub Actions workflow for the upstream plugin's own example charts is in https://github.com/tosin2013/helm-agent-preflight/pull/9[PR #9] of the upstream repo.
+It tests C1, C2, and C3 — the three example pairs that already exist.
+
+The workflow template is also documented in xref:walkthrough-kind.adoc#_chart_maintainer_ci_dogfood[Track A — Chart maintainer CI].
+
+== Next steps to complete this track
+
+. Merge upstream https://github.com/tosin2013/helm-agent-preflight/pull/9[PR #9] — adds CI job verifying `helm preflight upgrade` through the plugin wrapper
+. Add `examples/selector-change/` chart pair to the upstream plugin — baseline with correct selector, candidate with changed selector
+. Write Rego policy in `policies/rego/breaking-changes.rego` flagging immutable field mutations
+. Add C4 to the upstream integration test suite (`tests/run-tests.sh`)
+. Update this page with live walkthrough steps once the chart fixtures and policy exist

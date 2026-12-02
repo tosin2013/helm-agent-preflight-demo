@@ -4,8 +4,9 @@
 .Run the demo
 * xref:prerequisites.adoc[Prerequisites]
 * xref:how-it-works.adoc[How it works]
-* xref:walkthrough-kind.adoc[kind walkthrough]
-* xref:walkthrough-openshift.adoc[OpenShift + Argo CD walkthrough]
+* xref:walkthrough-kind.adoc[kind walkthrough — developer + security]
+* xref:walkthrough-openshift.adoc[OpenShift + Argo CD walkthrough — incident + delivery chain]
+* xref:walkthrough-ci.adoc[CI walkthrough — chart maintainer _(placeholder)_]
 
 .Present the demo
 * xref:run-of-show.adoc[Run-of-show]
