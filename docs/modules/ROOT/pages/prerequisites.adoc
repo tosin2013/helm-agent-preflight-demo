@@ -45,7 +45,7 @@ helm plugin install https://github.com/tosin2013/helm-agent-preflight --force-up
 helm plugin list
 ----
 
-Confirm `preflight` appears in the list at version `0.1.0`.
+Confirm `preflight` appears in the list at version `0.1.1`.
 The plugin installs to `$(helm env HELM_PLUGINS)/helm-agent-preflight/`.
 
 == 4. Install Conftest 0.71.1+

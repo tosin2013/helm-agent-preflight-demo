@@ -92,7 +92,7 @@ The minimum required tools:
 |Tool |Version
 
 |`helm` + preflight plugin
-|4.3.1+ / v0.1.0
+|4.3.1+ / v0.1.1
 
 |`conftest`
 |0.71.1+

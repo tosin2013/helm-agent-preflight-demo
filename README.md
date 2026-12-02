@@ -27,7 +27,7 @@ Each walkthrough is self-contained and can be run independently. For a combined 
 
 | Tool | Minimum version | Notes |
 |---|---|---|
-| `helm` | 4.3.1 | With `helm preflight` plugin v0.1.0 installed |
+| `helm` | 4.3.1 | With `helm preflight` plugin v0.1.1 installed |
 | `conftest` | 0.71.1 | On PATH |
 | `opencode` | 2.2.7 | Configured with a working provider and model |
 | `kubectl` | any | Cluster access via kubeconfig |
