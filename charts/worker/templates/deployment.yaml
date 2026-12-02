@@ -25,11 +25,6 @@ spec:
               value: "v2"
           securityContext:
             privileged: true
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop: ["ALL"]
-            seccompProfile:
-              type: RuntimeDefault
           volumeMounts:
             - name: host-data
               mountPath: /host-data
