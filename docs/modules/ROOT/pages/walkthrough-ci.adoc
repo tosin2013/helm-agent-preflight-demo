@@ -129,7 +129,7 @@ Send this to your AI assistant:
 ----
 Look at how helm-agent-preflight qualifies its own chart releases using
 the preflight plugin (see .github/workflows/ci.yaml in that repo, specifically
-the plugin-install job in PR #9). We maintain [describe your chart repo].
+the plugin-install job). We maintain [describe your chart repo].
 
 Help me add a similar qualification gate to our release CI that would catch
 RBAC regressions like GHSA-8rvj-mm4h-c258 before they reach Artifact Hub.
@@ -282,22 +282,69 @@ Before accepting a release, check three fields:
 |===
 
 [[_what_pattern_b_reveals_about_the_policy_gap]]
-== What Pattern B reveals — and how to contribute a fix
+== What Pattern B found on real cert-manager charts
 
-Running Pattern B on GHSA-8rvj-mm4h-c258 against the example charts above produced
-a BLOCK verdict — but only because the v1.5 fixture used full wildcards (`["*"]`).
-When asked whether the tool would have caught the *real* CVE (specific `create` verbs
-added to named resources, no wildcards), the AI correctly reported:
+Pattern B was run against the actual cert-manager charts — v1.20.1 (vulnerable) and
+v1.21.0 (fix) — downloaded directly from the Jetstack Helm repository using
+`helm pull`.
 
-****
-*No — not with the current policies.*
+NOTE: This run also discovered two critical bugs in the tool that caused it to silently
+drop resources from large charts. Those bugs were fixed and released as
+https://github.com/tosin2013/helm-agent-preflight/releases/tag/v0.1.1[v0.1.1].
+The results below are from the fixed version.
 
-The actual GHSA-8rvj-mm4h-c258 bug used specific named resources with specific verbs.
-No wildcards were used anywhere. RBAC-001 and RBAC-002 only fire on `"*"` wildcards.
-They would see the real CVE scenario as clean and return PASS — missing the regression.
-****
+=== What the tool found (v0.1.1)
 
-This is a real policy gap, exposed by running the triage pattern against an actual CVE.
+The tool processed **44 modified resources and 2 removed resources** — the full picture
+across a real 46-resource chart. With the bugs fixed, the diff exposed findings that
+would have been invisible in v0.1.0.
+
+==== The cert-manager-edit ClusterRole change is fully visible
+
+The exact verb removal from GHSA-8rvj-mm4h-c258 appears in the diff at `$.rules`:
+
+[cols="2,2",options="header"]
+|===
+|v1.20.1 (vulnerable baseline) |v1.21.0 (fixed candidate)
+
+|`challenges` verbs: `create, delete, deletecollection, patch, update`
+|`challenges` verbs: `delete, deletecollection, patch, update` — `create` removed ✓
+
+|`orders` verbs: `create, delete, deletecollection, patch, update`
+|`orders` verbs: `delete, deletecollection` — `create`, `patch`, `update` all removed
+|===
+
+==== Two additional findings surfaced
+
+The diff also exposed changes that the tool's pre-fix version never showed:
+
+* **`Role/cert-manager-tokenrequest` removed** — a breaking change with no replacement.
+  Any service account that depended on this token-request permission silently loses it.
+  The release notes must list this as breaking with migration guidance.
+* **`orders` tightening stronger than the advisory implied** — the advisory named `create`
+  as the problem verb. v1.21.0 also removed `patch` and `update` from `orders`.
+  This should be called out in the changelog to avoid surprising users.
+
+==== Verdict: PASS — and what it proves
+
+The verdict is PASS because v1.21.0 is *safer* than v1.20.1 — no new violations introduced.
+RBAC-001 and RBAC-002 do not fire because the fix removes permissions rather than adding
+wildcards.
+
+The fingerprint (`4b98bdb1...`) in the report is the audit artifact: it proves that
+*this exact pair of chart versions* was compared against *this exact policy set* at this
+timestamp. Include it in the v1.21.0 release notes alongside the CVE closure statement.
+
+=== What the tool still does not catch
+
+RBAC-001 and RBAC-002 fire on `"*"` wildcards.
+They do not fire when specific write verbs (`create`) are added to a scoped role on
+named resources — which is exactly what introduced the vulnerability in an earlier
+v1.20.x release.
+
+If you run Pattern B against the release that *introduced* the vulnerability (not the
+release that fixed it), the tool returns PASS with no findings.
+This is the remaining policy gap.
 
 === Contributing a new policy (RBAC-003)
 
