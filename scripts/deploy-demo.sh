@@ -356,12 +356,16 @@ openshift_stage() {
   extract_git_chart "$last_good_sha" "charts/worker" "$extract_dir"
   ok "Last-good chart available at: $extract_dir/charts/worker"
 
-  # Failure-staging step — requires explicit confirmation
+  # Failure-staging step — requires explicit confirmation (or --yes flag)
   header "Failure Staging"
   printf '\033[0;33mAbout to stage broken revision %s — this will make the Application Degraded.\033[0m\n' "$broken_sha"
-  printf 'Continue? [y/N] '
-  read -r confirm
-  [[ "${confirm,,}" == "y" ]] || { info "Aborted by presenter."; exit 0; }
+  if [[ "${YES:-false}" == "true" ]]; then
+    info "Auto-confirming (--yes flag set)."
+  else
+    printf 'Continue? [y/N] '
+    read -r confirm
+    [[ "${confirm,,}" == "y" ]] || { info "Aborted by presenter."; exit 0; }
+  fi
 
   argo_sync "$ctx" "$argo_ns" "$OCP_ARGO_APP" "$broken_sha"
   wait_for_argo_health "$ctx" "$argo_ns" "$OCP_ARGO_APP" "Degraded" 300
@@ -447,7 +451,7 @@ MODE="$1"; shift
 # Common flag parsing
 CTX="" NS="" RELEASE="" REPORT="" CANDIDATE="" FIXED_SHA=""
 LAST_GOOD_SHA="" BROKEN_SHA="" ARGO_NS="$OCP_ARGO_NS" DEMO_NS="$OCP_DEMO_NS"
-ARGO_APP="$OCP_ARGO_APP"
+ARGO_APP="$OCP_ARGO_APP" YES=false
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -462,6 +466,7 @@ while [[ $# -gt 0 ]]; do
     --argo-ns)        ARGO_NS="$2"; shift 2 ;;
     --demo-ns)        DEMO_NS="$2"; shift 2 ;;
     --argo-app)       ARGO_APP="$2"; shift 2 ;;
+    --yes|-y)         YES=true; shift ;;
     *) die "Unknown flag: $1" ;;
   esac
 done
