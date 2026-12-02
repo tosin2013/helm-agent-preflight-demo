@@ -398,13 +398,10 @@ jobs:
           version: '4.3.1'
 
       - name: Install preflight plugin
-        run: helm plugin install https://github.com/tosin2013/helm-agent-preflight
-
-      - name: Install preflight plugin
         run: |
           helm plugin install https://github.com/tosin2013/helm-agent-preflight
-          export POLICY_DIR="$(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego"
-          echo "POLICY_DIR=$POLICY_DIR" >> "$GITHUB_ENV"
+          echo "POLICY_DIR=$(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego" \
+            >> "$GITHUB_ENV"
 
       - name: Qualify RBAC escalation example (expect BLOCK)
         run: |

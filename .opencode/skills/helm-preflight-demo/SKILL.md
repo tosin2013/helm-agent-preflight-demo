@@ -89,6 +89,7 @@ Run each cue by name — the flags below are what to pass to `helm preflight upg
 | B1 | `/tmp/preflight-demo/last-good/charts/worker` | `charts/worker` | `preflight-worker` | `preflight-gitops-demo` | exit 2, BLOCK, WORK-001+WORK-005 new |
 | B2 | `/tmp/preflight-demo/last-good/charts/worker` | `charts/worker` | `preflight-worker` | `preflight-gitops-demo` | exit 0, PASS, 1 modified Deployment |
 | B3 | `charts/worker` | `charts/worker` | `preflight-worker` | `preflight-gitops-demo` | exit 0, PASS, both pre_existing |
+| C1 | `examples/chart-release/v1.4` | `examples/chart-release/v1.5` | `my-reader` | `default` | exit 2, BLOCK, RBAC-001+RBAC-002 — simulates GHSA-8rvj-mm4h-c258 class regression |
 
 For every cue: `--kube-version $KUBE_VERSION`, `--policy-dir $POLICY_DIR`, `--output-file reports/<cue>.json`.
 

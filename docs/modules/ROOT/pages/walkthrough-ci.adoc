@@ -1,78 +1,305 @@
-= Walkthrough C — Chart maintainer CI
-:description: Track C — qualify charts in CI before publishing. Dogfood, breaking change detection, and Artifact Hub quality gate. No cluster required.
+= Chart Release Qualification
+:description: How to use helm preflight upgrade to gate chart releases in CI — before a regression reaches Artifact Hub. Includes a worked example, two reusable AI prompts, and guidance on choosing a baseline.
 
-[NOTE]
-====
-*This walkthrough is a placeholder.*
-Track C is planned but not yet fully implemented.
-The concepts are documented; the Rego policies for breaking change detection are an open contribution opportunity in the upstream plugin.
+== Why chart releases need a qualification gate
 
-What exists today is captured in xref:walkthrough-kind.adoc#_taking_this_further[Track A — Taking this further].
-====
+`helm lint` validates chart syntax.
+Artifact Hub https://artifacthub.io/docs/topics/security_report/[runs Trivy] to scan container images for known CVEs.
+Neither catches a **policy regression introduced between versions** — a change that widens RBAC permissions, adds a privileged workload, or modifies a security context in a way the previous release did not.
 
-== Who this is for
+A real example: https://github.com/cert-manager/cert-manager/pull/7666[cert-manager GHSA-8rvj-mm4h-c258] (HIGH severity).
+A chart update to the `cert-manager-edit` aggregate ClusterRole granted namespace users permission to create ACME `Challenge` and `Order` resources — internal resources that should not be user-writable.
+The fix was to remove the `create` verbs.
+`helm lint` saw no problem; the ClusterRole was syntactically valid.
+Artifact Hub saw no problem; there were no image CVEs.
+The regression shipped.
 
-Chart authors publishing to Artifact Hub, Helm Hub, or internal chart repositories.
-Not operators running charts — the people writing and releasing them.
+A diff-based qualification gate would have caught it: `pre_existing: false` on the new verb, verdict BLOCK, before the chart reached any registry.
 
-== What Track C shows
+== A worked example — the cert-manager regression in miniature
 
-| Story | What it demonstrates |
-|---|---|
-| *Dogfood* | The https://github.com/tosin2013/helm-agent-preflight[helm-agent-preflight] plugin qualifies its own example charts in CI before each release. The tool that runs the gate also passes through it. |
-| *Breaking change detection* | A Rego policy flags immutable field mutations (`$.spec.selector`, `$.spec.volumeClaimTemplates`) before `helm upgrade` fails mid-flight. Offline, before any cluster is touched. |
-| *Artifact Hub quality gate* | A chart release is blocked if the candidate introduces a new policy violation relative to the previous release. The fingerprinted PASS report becomes the release artifact. |
+This repo includes a pair of example charts that reproduce the GHSA-8rvj-mm4h-c258 scenario:
 
-== Why no cluster is needed
-
-Track C runs entirely in GitHub Actions.
-`KUBECONFIG=/dev/null` is not needed — the CI runner has no cluster credentials.
-`helm preflight upgrade` uses `--kube-version` for schema validation only; it never contacts a cluster regardless.
-
-This is the purest form of the offline guarantee: policy decisions made in a runner with no cloud credentials, no VPN, no cluster access.
-
-== Planned cues
-
-[cols="1,2,2,2",options="header"]
+[cols="1,2",options="header"]
 |===
-|Cue |`--from` |`--to` |Expected
+|Version |ClusterRole rules
 
-|C1 — RBAC escalation (BLOCK)
-|`examples/rbac-escalation/baseline`
-|`examples/rbac-escalation/candidate`
-|exit 2, BLOCK, RBAC-001+002 new
+|`examples/chart-release/v1.4/`
+|`apiGroups: [""]`, `resources: ["pods","services","configmaps"]`, `verbs: ["get","list","watch"]`
+Explicit, scoped, read-only. No violations.
 
-|C2 — Privileged container (BLOCK)
-|`examples/privileged-container/baseline`
-|`examples/privileged-container/candidate`
-|exit 2, BLOCK, WORK-001+005 new
-
-|C3 — Safe upgrade (PASS)
-|`examples/safe-upgrade/baseline`
-|`examples/safe-upgrade/candidate`
-|exit 0, PASS, 0 findings
-
-|C4 — Breaking change (BLOCK) ⚠️
-|`examples/selector-change/baseline`
-|`examples/selector-change/candidate`
-|exit 2, BLOCK — immutable selector changed
-
+|`examples/chart-release/v1.5/`
+|`apiGroups: ["*"]`, `resources: ["*"]`, `verbs: ["*"]`
+All fields widened to wildcard — RBAC-001 and RBAC-002 both fire.
 |===
 
-NOTE: C4 requires new chart fixtures and a Rego policy for immutable field detection, neither of which exists yet in the upstream plugin.
-See https://github.com/tosin2013/helm-agent-preflight[helm-agent-preflight] to contribute.
+Run preflight on this pair:
 
-== What exists today
+[source,bash]
+----
+export POLICY_DIR="$(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego"
 
-A working GitHub Actions workflow for the upstream plugin's own example charts is in https://github.com/tosin2013/helm-agent-preflight/pull/9[PR #9] of the upstream repo.
-It tests C1, C2, and C3 — the three example pairs that already exist.
+helm preflight upgrade \
+  --from examples/chart-release/v1.4 \
+  --to   examples/chart-release/v1.5 \
+  --release-name my-reader \
+  --namespace default \
+  --kube-version 1.37 \
+  --policy-dir "$POLICY_DIR" \
+  --output-file /tmp/chart-release-c1.json || printf 'Exit %s\n' $?
 
-The workflow template is also documented in xref:walkthrough-kind.adoc#_chart_maintainer_ci_dogfood[Track A — Chart maintainer CI].
+jq '{verdict,
+     findings: [.security_findings[] | {rule_id, object: .object.name, pre_existing}],
+     evidence: .evidence.completeness,
+     no_deployment: .run_metadata.no_deployment_occurred}' \
+  /tmp/chart-release-c1.json
+----
 
-== Next steps to complete this track
+Expected output:
 
-. Merge upstream https://github.com/tosin2013/helm-agent-preflight/pull/9[PR #9] — adds CI job verifying `helm preflight upgrade` through the plugin wrapper
-. Add `examples/selector-change/` chart pair to the upstream plugin — baseline with correct selector, candidate with changed selector
-. Write Rego policy in `policies/rego/breaking-changes.rego` flagging immutable field mutations
-. Add C4 to the upstream integration test suite (`tests/run-tests.sh`)
-. Update this page with live walkthrough steps once the chart fixtures and policy exist
+----
+Exit 2
+{
+  "verdict": "BLOCK",
+  "findings": [
+    { "rule_id": "RBAC-001", "object": "my-reader-reader", "pre_existing": false },
+    { "rule_id": "RBAC-002", "object": "my-reader-reader", "pre_existing": false }
+  ],
+  "evidence": "COMPLETE",
+  "no_deployment": true
+}
+----
+
+Both findings are `pre_existing: false` — v1.5 introduced them.
+v1.4 did not have wildcards.
+This is what the gate catches.
+
+NOTE: The real GHSA-8rvj-mm4h-c258 was more subtle — specific verbs added to a scoped role, not full wildcards. The current RBAC-001/002 rules fire on wildcards specifically. Catching specific verb additions requires a more granular policy. That is an open contribution opportunity in the upstream plugin — see the https://github.com/tosin2013/helm-agent-preflight[helm-agent-preflight] repo.
+
+== Choosing a baseline — the hardest part
+
+The hardest problem for chart maintainers is deciding what `--from` points at.
+A wrong baseline produces a meaningless verdict (the same lesson as the B3 control in Track B).
+
+[cols="2,3",options="header"]
+|===
+|Situation |Baseline approach
+
+|Chart has a `baseline/` and `candidate/` directory structure
+(like the upstream plugin's example pairs)
+|Point `--from` at the `baseline/` dir.
+On each release: copy `candidate/` → `baseline/` after publishing.
+
+|Chart repo uses git tags for releases
+(most common for real chart repos)
+|Extract the last published tag:
+`git archive <prev-tag> charts/my-chart \| tar -x -C /tmp/baseline`
+Then `--from /tmp/baseline/charts/my-chart`.
+
+|Chart is published to a Helm registry
+|`helm pull my-repo/my-chart --version <prev-version> --untar --destination /tmp/baseline`
+Then `--from /tmp/baseline/my-chart`.
+
+|Brand new chart with no previous release
+|Skip qualification for v1.0.0 — there is no baseline to diff against.
+Run an absolute policy check with conftest instead,
+then establish v1.0.0 as the baseline for all future releases.
+|===
+
+The rule: **always use the last published release as `--from`**.
+If you cannot identify the last published baseline, say so explicitly rather than
+using the candidate as its own baseline — that produces a PASS on every violation
+and defeats the gate.
+
+== Two reusable AI prompts
+
+You do not have to wire this up alone.
+Any AI coding assistant that can run shell commands (OpenCode, Claude Code, Cursor, Copilot)
+can help you adapt this pattern to your project using the same upstream SKILL.md protocol
+that drives Tracks A and B.
+
+The SKILL.md is what makes these prompts reproducible: it constrains the AI to run
+the tool and report its verdict, never to infer by reading chart YAML.
+
+=== Pattern A — CI adoption (one-time setup)
+
+Send this to your AI assistant:
+
+----
+Look at how helm-agent-preflight qualifies its own chart releases using
+the preflight plugin (see .github/workflows/ci.yaml in that repo, specifically
+the plugin-install job in PR #9). We maintain [describe your chart repo].
+
+Help me add a similar qualification gate to our release CI that would catch
+RBAC regressions like GHSA-8rvj-mm4h-c258 before they reach Artifact Hub.
+
+Our chart is at [path]. Our last published release is [version/tag].
+----
+
+The AI reads the CI pattern, understands your chart structure, identifies the right
+baseline approach, and proposes the adapted workflow.
+Do this once — after that the CI runs automatically on every PR.
+
+=== Pattern B — CVE triage (reusable for any new disclosure)
+
+When a CVE is disclosed that affects RBAC or workload security:
+
+----
+[CVE name] was just disclosed — [brief description of what changed in the chart,
+e.g. "a ClusterRole update added create verbs to resources that should be read-only"].
+
+Run preflight to check whether our chart introduced this regression relative to
+our last known-good release:
+  --from [path to previous release]
+  --to   [path to current release]
+  --release-name [release name]
+  --namespace [namespace]
+  --kube-version [version]
+  --policy-dir [policy dir]
+  --output-file /tmp/cve-triage.json
+
+Read the report. Tell me whether the regression is pre_existing: false
+(introduced by this release) or pre_existing: true (existed before this release).
+If BLOCK, propose the minimal fix.
+----
+
+The AI maps the CVE description to the relevant preflight rule (RBAC-001/002 for
+RBAC regressions, WORK-001-006 for workload security), runs the qualification,
+and reports whether your chart introduced the regression.
+
+*Why this grows in value over time:* as the upstream plugin adds new Rego rules
+covering more CVE classes, the same triage prompt applies without changing your workflow.
+Every new policy the community contributes extends the coverage of your existing gate.
+
+[cols="1,2,2",options="header"]
+|===
+|Use case |Trigger |Prompt
+
+|Release gate
+|Every release
+|Pattern A (CI setup, one-time)
+
+|Developer self-service
+|Before submitting a PR
+|Direct `helm preflight upgrade` command (see xref:walkthrough-kind.adoc[Track A])
+
+|CVE triage
+|CVE disclosed affecting your chart type
+|Pattern B (reusable per CVE)
+|===
+
+== GitHub Actions workflow template
+
+Adapt this for your chart repository.
+The only fields to change are the chart paths and release name.
+
+[source,yaml]
+----
+name: Chart release qualification
+
+on:
+  pull_request:
+    paths: ['charts/**']
+  push:
+    tags: ['v*.*.*']
+
+jobs:
+  preflight:
+    name: Qualify chart release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: '4.3.1'
+
+      - name: Install Conftest
+        run: |
+          curl -fsSL \
+            "https://github.com/open-policy-agent/conftest/releases/download/v0.71.1/conftest_0.71.1_Linux_x86_64.tar.gz" \
+            | tar -xz -C /usr/local/bin conftest
+
+      - name: Install preflight plugin
+        run: |
+          helm plugin install https://github.com/tosin2013/helm-agent-preflight
+          echo "POLICY_DIR=$(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego" \
+            >> "$GITHUB_ENV"
+
+      - name: Extract previous release baseline
+        run: |
+          PREV_TAG=$(git describe --tags --abbrev=0 HEAD^)
+          mkdir -p /tmp/baseline
+          git archive "$PREV_TAG" charts/my-chart | tar -x -C /tmp/baseline
+
+      - name: Qualify upgrade
+        run: |
+          preflight_exit=0
+          helm preflight upgrade \
+            --from /tmp/baseline/charts/my-chart \
+            --to   charts/my-chart \
+            --release-name my-chart \
+            --namespace default \
+            --kube-version 1.37 \
+            --policy-dir "$POLICY_DIR" \
+            --output-file preflight-report.json || preflight_exit=$?
+          printf 'Exit %s\n' "$preflight_exit"
+          jq '{verdict, findings: [.security_findings[] | {rule_id, pre_existing}],
+               evidence: .evidence.completeness}' preflight-report.json
+          [ "$preflight_exit" -eq 0 ] || exit "$preflight_exit"
+
+      - name: Upload qualification report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preflight-report
+          path: preflight-report.json
+----
+
+The report uploaded as a CI artifact becomes the release audit record.
+Include its `fingerprint` field in your release notes to tie the qualified chart to the published version.
+
+== What to verify in the report
+
+Before accepting a release, check three fields:
+
+[cols="1,3",options="header"]
+|===
+|Field |Required value
+
+|`verdict`
+|`PASS` — any other value blocks release
+
+|`evidence.completeness`
+|`COMPLETE` — `PARTIAL` means the check did not fully run; treat as BLOCK
+
+|`fingerprint`
+|Record this in release notes — it proves this exact chart version was qualified in this run
+|===
+
+== Breaking change detection — contribution opportunity
+
+The current Rego policies (RBAC-001/002, WORK-001-006) catch wildcards and workload security violations.
+They do not catch:
+
+* Selector label changes on Deployments (immutable field — `helm upgrade` fails mid-flight)
+* `volumeClaimTemplate` changes on StatefulSets (also immutable)
+* Specific verb additions to previously scoped roles (the precise GHSA-8rvj-mm4h-c258 scenario)
+
+Adding policies for these cases requires new Rego rules and new example chart pairs.
+This is an open contribution opportunity in the https://github.com/tosin2013/helm-agent-preflight[upstream plugin].
+
+== Sources
+
+* https://github.com/cert-manager/cert-manager/pull/7666[cert-manager GHSA-8rvj-mm4h-c258 — RBAC regression fix PR]
+* https://cert-manager.io/docs/releases/release-notes/release-notes-1.21/[cert-manager v1.21 release notes]
+* https://access.redhat.com/security/cve/cve-2026-10090[CVE-2026-10090 — Red Hat ACM Helm Channel Privilege Escalation (CVSS 9.9)]
+* https://artifacthub.io/docs/topics/security_report/[Artifact Hub security report documentation — image CVE scanning only]
+* https://link.springer.com/article/10.1007/s10664-025-10688-0[Minna et al. — Empirical analysis of Helm chart security on Artifact Hub (Springer ESE 2025)]
+* https://github.com/rstudio/helm/issues/1049[rstudio/helm Issue #1049 — gated chart releases]
+* https://github.com/artifacthub/hub/issues/1428[artifacthub/hub Issue #1428 — pre-upload validation]
+* https://www.conftest.dev/[Conftest documentation — absolute/point-in-time policy evaluation only]
+* https://www.trendmicro.com/vinfo/us/security/news/vulnerabilities-and-exploits/abusing-argo-cd-helm-and-artifact-hub-an-analysis-of-supply-chain-attacks-in-cloud-native-applications[Trend Micro — Abusing Argo CD, Helm, and Artifact Hub]
