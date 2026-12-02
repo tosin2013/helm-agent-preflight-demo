@@ -144,6 +144,103 @@ The lineage:
 
 `no_deployment_occurred: true` in every report is the explicit statement of this boundary.
 
+== Beyond security — three more use cases
+
+The diff-based approach applies wherever the question is *what did this change add or remove* — not just for security policy.
+
+=== Breaking change detection
+
+When a Deployment selector label changes, Kubernetes rejects the upgrade because selector is immutable.
+`helm upgrade` fails mid-flight after partially applying resources — some objects updated, some not.
+`helm lint` and `helm template` never surface this because they evaluate the candidate in isolation.
+
+A preflight diff renders both charts and shows the selector change before any cluster is touched.
+Write a Rego rule that flags immutable field mutations (`selector`, `volumeClaimTemplate` on StatefulSets) and you have a Kubernetes API compatibility gate that works offline.
+
+The same approach catches deprecated API versions before a cluster upgrade removes them.
+Run preflight with `--kube-version 1.28` against charts that use `networking.k8s.io/v1beta1` Ingress — the schema validation surfaces the breakage without a running cluster.
+
+NOTE: Rego policies for immutable field detection are not yet included in the upstream plugin.
+This is a gap the community can contribute to.
+
+=== Developer self-service
+
+A developer changing a chart typically does not have access to the production cluster.
+They submit a PR and wait for a platform team review.
+The platform team reviews, finds a policy violation, asks for a fix, and the cycle repeats.
+
+With preflight, the developer runs the check on their laptop before submitting:
+
+[source,bash]
+----
+KUBECONFIG=/dev/null helm preflight upgrade \
+  --from <last-good-sha-extracted-chart> \
+  --to   <my-candidate-chart> \
+  --release-name my-release --namespace my-namespace \
+  --kube-version 1.37 \
+  --policy-dir "$POLICY_DIR" \
+  --output-file /tmp/preflight-check.json
+----
+
+They get a verdict offline — no cluster access needed.
+If it's BLOCK they fix it themselves.
+The PR they submit has already passed the same gate the platform team would apply.
+Review cycles shorten; platform team burden drops.
+
+The `KUBECONFIG=/dev/null` prefix in this demo is not just a demo convention — it is a statement that the tool is designed for exactly this workflow.
+
+=== Chart maintainer CI — dogfood
+
+A chart maintainer publishing to Artifact Hub or Helm Hub currently has no standard way to verify that version 1.5 does not introduce regressions relative to 1.4.
+
+Preflight in a CI pipeline closes this:
+
+[source,yaml]
+----
+# .github/workflows/release.yml (example, not in this repo)
+- name: Qualify chart upgrade
+  run: |
+    helm preflight upgrade \
+      --from previous-release/my-chart \
+      --to   release/my-chart \
+      --release-name my-chart --namespace default \
+      --kube-version 1.37 \
+      --policy-dir policies/rego \
+      --output-file preflight-report.json
+----
+
+If the report is BLOCK, the release is blocked.
+The fingerprinted report becomes a release artifact — a tamper-evident record that the chart was qualified before publication.
+
+This is the dogfood case: the same gate the demo shows for Helm upgrades applies to the chart authoring and release workflow.
+The upstream `helm-agent-preflight` plugin runs this check on its own chart releases.
+
+== Red Hat and OpenShift integrations
+
+The OpenShift ecosystem offers three natural extension points for preflight — each moving the gate earlier in the delivery chain.
+
+=== OpenShift Pipelines (Tekton)
+
+A Tekton Task that runs `helm preflight upgrade` as a pipeline step.
+The task reads the report and fails if verdict is BLOCK — which blocks the pipeline and prevents Argo CD from ever seeing the chart.
+
+This positions preflight as a CI gate inside the cluster's own pipeline infrastructure, with RBAC-controlled execution and a persistent task result that the pipeline record captures.
+
+=== Red Hat Advanced Cluster Management (ACM)
+
+ACM governs policy across fleets of clusters.
+Before promoting a chart upgrade from a staging cluster to a fleet of production clusters, a preflight run qualifies the candidate against each target cluster's last-good SHA and policy set.
+
+A BLOCK against any target environment's policy halts promotion.
+The fingerprinted reports for each environment become the multi-cluster promotion audit trail.
+
+=== Argo CD pre-sync hooks
+
+https://argo-cd.readthedocs.io/en/stable/user-guide/resource_hooks/[Argo CD resource hooks] run Kubernetes Jobs at defined points in the sync lifecycle.
+A `PreSync` hook that runs preflight against the incoming chart revision and reports its verdict as a Job status would block the sync itself if the report is BLOCK — without any external pipeline or human intervention.
+
+This is the tightest possible integration: the gate runs inside the GitOps delivery loop, not before it.
+
 == What the AI assistant adds
 
 A presenter reading raw JSON findings cannot explain them to an audience in real time.
