@@ -1,6 +1,8 @@
 = Catch Helm chart regressions before deployment
 :description: Compare a candidate Helm chart with a known-good baseline, see which policy violations are new, and fix the chart before delivery.
 
+image:https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/helm-agent-preflight[Artifact Hub,link=https://artifacthub.io/packages/search?repo=helm-agent-preflight]
+
 Compare a candidate Helm chart with a known-good baseline.
 See which policy violations are new, review the verdict, and fix the chart before delivery.
 

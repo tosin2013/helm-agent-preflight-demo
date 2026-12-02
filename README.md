@@ -1,5 +1,7 @@
 # helm-agent-preflight-demo
 
+[![Artifact Hub](https://img.shields.io/endpoint?url=https://artifacthub.io/badge/repository/helm-agent-preflight)](https://artifacthub.io/packages/search?repo=helm-agent-preflight)
+
 A 24-minute live demo of [`helm-agent-preflight`](https://github.com/tosin2013/helm-agent-preflight) showing two BLOCK → fix → PASS qualification loops driven by OpenCode.
 
 ## Who this is for
