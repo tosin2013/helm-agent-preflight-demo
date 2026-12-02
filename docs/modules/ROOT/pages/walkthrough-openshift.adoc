@@ -4,6 +4,51 @@
 This walkthrough is self-contained.
 Complete xref:prerequisites.adoc[Prerequisites] first, then run every command below from the root of the cloned repo.
 
+== Before you start — OpenShift-specific setup
+
+The following must be in place before running Step 1.
+Run this once per cluster; it is idempotent.
+
+=== 1. Install the Red Hat OpenShift GitOps operator
+
+[source,bash]
+----
+bash scripts/setup-openshift-gitops.sh --context "$OCP_CONTEXT"
+----
+
+This script:
+
+. Applies `gitops/operator/` via `oc apply -k` — installs the GitOps operator Subscription
+. Waits for the CSV to reach `Succeeded` (≈ 45 seconds)
+. Waits for all Argo CD pods to be Running in `openshift-gitops`
+. Creates the `preflight-gitops-demo` namespace
+. Grants the Argo CD application controller admin access to `preflight-gitops-demo`
+
+[IMPORTANT]
+====
+Without the RoleBinding in `preflight-gitops-demo`, Argo CD cannot create the Deployment and
+the Application stays `Missing` with no error visible in the UI.
+The setup script creates it automatically.
+====
+
+=== 2. Verify readiness before staging
+
+[source,bash]
+----
+# GitOps operator
+oc --context "$OCP_CONTEXT" get csv -n openshift-gitops --no-headers | awk '{print $1, $NF}'
+
+# Argo CD pods
+oc --context "$OCP_CONTEXT" get pods -n openshift-gitops --no-headers | awk '{print $1, $3}'
+
+# Demo namespace
+oc --context "$OCP_CONTEXT" get namespace preflight-gitops-demo
+oc --context "$OCP_CONTEXT" get rolebinding argocd-application-controller -n preflight-gitops-demo
+----
+
+Expected: CSV `Succeeded`, all pods `Running`, namespace `Active`, RoleBinding present.
+If any check fails, re-run `setup-openshift-gitops.sh`.
+
 == Environment variables
 
 Set these once before starting.
@@ -72,7 +117,8 @@ After the script completes:
 * The last-good chart is extracted to `/tmp/preflight-demo/last-good/charts/worker`
 * SCC `FailedCreate` events are printed to the terminal
 
-NOTE: If the namespace does not have the GitOps operator's service account permissions, the Application may not be created. Check `oc get application -n $ARGO_NS` after staging.
+NOTE: Add `--yes` to skip the interactive confirmation prompt if running non-interactively:
+`bash scripts/deploy-demo.sh openshift stage --context "$OCP_CONTEXT" --last-good-sha "$LAST_GOOD_SHA" --broken-sha "$BROKEN_SHA" --yes`
 
 == Step 2 — Show the evidence
 
