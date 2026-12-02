@@ -5,7 +5,7 @@ Environment: OpenShift cluster with Red Hat OpenShift GitOps operator in `opensh
 
 Key SHAs:
 - `LAST_GOOD_SHA=c6b90e3` — worker v1, SCC-compatible, no violations
-- `BROKEN_SHA=d5d5f18` — worker v2, adds `privileged: true` (WORK-001) + hostPath volume (WORK-005)
+- `BROKEN_SHA=1a53494` — worker v2, adds `privileged: true` (WORK-001) + hostPath volume (WORK-005)
 - `FIXED_SHA` — committed live by presenter after B2 PASS
 
 ## Full sequence

@@ -82,7 +82,7 @@ scripts/
 | Label | SHA | State |
 |---|---|---|
 | `LAST_GOOD_SHA` | `c6b90e3` | worker v1 — SCC-compatible, no policy violations |
-| `BROKEN_SHA` | `d5d5f18` | worker v2 — adds `privileged: true` (WORK-001) + hostPath volume (WORK-005) |
+| `BROKEN_SHA` | `1a53494` | worker v2 — adds `privileged: true` (WORK-001) + hostPath volume (WORK-005) |
 | `FIXED_SHA` | committed live by presenter after B2 PASS | worker v2 without the two violations |
 
 ## Walkthrough A — kind
@@ -159,7 +159,7 @@ Update `gitops/application.yaml` with the last-good SHA, then stage the broken o
 bash scripts/deploy-demo.sh openshift stage \
   --context <your-ocp-context> \
   --last-good-sha c6b90e3 \
-  --broken-sha d5d5f18
+  --broken-sha 1a53494
 ```
 
 The script applies the AppProject and Application, waits for Healthy at the last-good SHA, extracts the last-good chart locally to `/tmp/preflight-demo/last-good/charts/worker`, then (after a confirmation prompt) advances to the broken SHA and waits for Degraded. SCC rejection events are printed at the end.
@@ -237,7 +237,7 @@ The script validates the report and verifies that the local chart contents match
 ```bash
 bash scripts/deploy-demo.sh openshift reset \
   --context <your-ocp-context> \
-  --broken-sha d5d5f18
+  --broken-sha 1a53494
 ```
 
 Restores the Degraded opening state for another run.

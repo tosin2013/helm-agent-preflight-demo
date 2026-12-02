@@ -67,7 +67,7 @@ export NAMESPACE="preflight-kind"
 # Track B
 export OCP_CONTEXT="<your-ocp-context>"   # from: kubectl config get-contexts
 export LAST_GOOD_SHA="c6b90e3"
-export BROKEN_SHA="d5d5f18"
+export BROKEN_SHA="1a53494"
 ```
 
 Verify before starting:

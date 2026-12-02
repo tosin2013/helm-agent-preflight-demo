@@ -112,7 +112,7 @@ The minimum required tools:
 |worker v1 — SCC-compatible, no policy violations
 
 |`BROKEN_SHA`
-|`d5d5f18`
+|`1a53494`
 |worker v2 — `privileged: true` (WORK-001) + hostPath volume (WORK-005)
 
 |`FIXED_SHA`
