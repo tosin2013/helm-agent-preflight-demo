@@ -74,7 +74,8 @@ Both findings are `pre_existing: false` — v1.5 introduced them.
 v1.4 did not have wildcards.
 This is what the gate catches.
 
-NOTE: The real GHSA-8rvj-mm4h-c258 was more subtle — specific verbs added to a scoped role, not full wildcards. The current RBAC-001/002 rules fire on wildcards specifically. Catching specific verb additions requires a more granular policy. That is an open contribution opportunity in the upstream plugin — see the https://github.com/tosin2013/helm-agent-preflight[helm-agent-preflight] repo.
+NOTE: The v1.5 fixture uses full wildcards so RBAC-001 and RBAC-002 fire clearly.
+The real GHSA-8rvj-mm4h-c258 was more subtle — specific named resources with `create` verbs added, no wildcards involved. See <<_what_pattern_b_reveals_about_the_policy_gap>> below for what that means for plugin development.
 
 == Choosing a baseline — the hardest part
 
@@ -279,6 +280,85 @@ Before accepting a release, check three fields:
 |`fingerprint`
 |Record this in release notes — it proves this exact chart version was qualified in this run
 |===
+
+[[_what_pattern_b_reveals_about_the_policy_gap]]
+== What Pattern B reveals — and how to contribute a fix
+
+Running Pattern B on GHSA-8rvj-mm4h-c258 against the example charts above produced
+a BLOCK verdict — but only because the v1.5 fixture used full wildcards (`["*"]`).
+When asked whether the tool would have caught the *real* CVE (specific `create` verbs
+added to named resources, no wildcards), the AI correctly reported:
+
+****
+*No — not with the current policies.*
+
+The actual GHSA-8rvj-mm4h-c258 bug used specific named resources with specific verbs.
+No wildcards were used anywhere. RBAC-001 and RBAC-002 only fire on `"*"` wildcards.
+They would see the real CVE scenario as clean and return PASS — missing the regression.
+****
+
+This is a real policy gap, exposed by running the triage pattern against an actual CVE.
+
+=== Contributing a new policy (RBAC-003)
+
+The fix is a new Rego rule that catches write verbs on sensitive resources — data-driven
+so maintainers can extend it without changing the rule logic:
+
+[source,rego]
+----
+# RBAC-003: write verbs on sensitive internal resources
+# Catches GHSA-8rvj-mm4h-c258-class regressions where non-wildcard verbs
+# are added to a scoped role but should not be user-writable.
+
+package preflight
+
+sensitive_resources := {
+    "challenges",
+    "orders",
+    "certificaterequests",
+}
+
+write_verbs := {"create", "update", "patch", "delete", "deletecollection"}
+
+deny contains msg if {
+    input.kind in {"ClusterRole", "Role"}
+    some i
+    rule := input.rules[i]
+    some resource
+    resource := rule.resources[_]
+    resource != "*"
+    sensitive_resources[resource]
+    some verb
+    verb := rule.verbs[_]
+    verb != "*"
+    write_verbs[verb]
+    msg := sprintf(
+        "RBAC-003|HIGH|%s|%s|%s|$.rules[%d]|write verb '%s' on sensitive resource '%s'",
+        [input.kind,
+         object.get(input.metadata, "namespace", ""),
+         input.metadata.name,
+         i, verb, resource],
+    )
+}
+----
+
+| Scenario | RBAC-001/002 | RBAC-003 |
+|---|---|---|
+| `resources: ["*"]` or `verbs: ["*"]` | ✅ caught | — |
+| `resources: ["challenges"], verbs: ["create"]` (the real CVE) | ❌ missed | ✅ caught |
+
+=== How to contribute this upstream
+
+. Fork https://github.com/tosin2013/helm-agent-preflight[helm-agent-preflight]
+. Add `RBAC-003` to `policies/rego/rbac.rego`
+. Add a chart pair to `examples/` — one chart with `create` on a sensitive resource,
+  one without — so the integration test suite (T01-T08) covers the new rule
+. Open a PR — the existing `make test-integration` will verify the new policy fires
+  on the bad example and passes on the good one
+
+This is exactly how the plugin grows: Pattern B triage exposes a gap, the gap becomes
+a new policy, the new policy extends everyone's coverage. The `sensitive_resources` set
+in RBAC-003 can be extended with resources from other CVE advisories as they are disclosed.
 
 == Breaking change detection — contribution opportunity
 
