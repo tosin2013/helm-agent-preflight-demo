@@ -81,8 +81,8 @@ scripts/
 
 | Label | SHA | State |
 |---|---|---|
-| `LAST_GOOD_SHA` | `29e4a8e` | worker v1 — SCC-compatible, no policy violations |
-| `BROKEN_SHA` | `e891844` | worker v2 — adds `privileged: true` (WORK-001) + hostPath volume (WORK-005) |
+| `LAST_GOOD_SHA` | `c6b90e3` | worker v1 — SCC-compatible, no policy violations |
+| `BROKEN_SHA` | `d5d5f18` | worker v2 — adds `privileged: true` (WORK-001) + hostPath volume (WORK-005) |
 | `FIXED_SHA` | committed live by presenter after B2 PASS | worker v2 without the two violations |
 
 ## Walkthrough A — kind
@@ -158,8 +158,8 @@ Update `gitops/application.yaml` with the last-good SHA, then stage the broken o
 ```bash
 bash scripts/deploy-demo.sh openshift stage \
   --context <your-ocp-context> \
-  --last-good-sha 29e4a8e \
-  --broken-sha e891844
+  --last-good-sha c6b90e3 \
+  --broken-sha d5d5f18
 ```
 
 The script applies the AppProject and Application, waits for Healthy at the last-good SHA, extracts the last-good chart locally to `/tmp/preflight-demo/last-good/charts/worker`, then (after a confirmation prompt) advances to the broken SHA and waits for Degraded. SCC rejection events are printed at the end.
@@ -237,7 +237,7 @@ The script validates the report and verifies that the local chart contents match
 ```bash
 bash scripts/deploy-demo.sh openshift reset \
   --context <your-ocp-context> \
-  --broken-sha e891844
+  --broken-sha d5d5f18
 ```
 
 Restores the Degraded opening state for another run.
@@ -322,7 +322,7 @@ For Track B: `RELEASE_NAME=preflight-worker`, `TARGET_NAMESPACE=preflight-gitops
 - **Worker image SCC**: `registry.access.redhat.com/ubi9/nginx-122:latest` must be digest-pinned and verified against the actual restricted SCC in `preflight-gitops-demo` before staging.
 - **Argo CD sync timing**: `Synced` and `Degraded` may not appear simultaneously. Wait for `FailedCreate` events before claiming Degraded state.
 - **OpenCode provider**: Verify the presenter's configured model can invoke `helm preflight upgrade` via the skill before the demo day.
-- **gitops/application.yaml**: Replace `REPLACE_WITH_FULL_DEMO_COMMIT_SHA` with `29e4a8e` before running `openshift stage`.
+- **gitops/application.yaml**: Replace `REPLACE_WITH_FULL_DEMO_COMMIT_SHA` with `c6b90e3` before running `openshift stage`.
 
 ## License
 

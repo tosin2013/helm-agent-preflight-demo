@@ -18,8 +18,8 @@ export DEMO_NS="preflight-gitops-demo"
 export ARGO_NS="openshift-gitops"
 export RELEASE="preflight-worker"
 export KUBE_VERSION="1.37"
-export LAST_GOOD_SHA="29e4a8e"
-export BROKEN_SHA="e891844"
+export LAST_GOOD_SHA="c6b90e3"
+export BROKEN_SHA="d5d5f18"
 ----
 
 Find your context name:
@@ -49,8 +49,8 @@ kubectl --context "$OCP_CONTEXT" get namespace "$DEMO_NS" || \
 ====
 Staging does two things:
 
-. It syncs the Argo CD Application to the *last-good revision* (`29e4a8e`) and extracts that chart to `/tmp/preflight-demo/last-good/charts/worker` — this becomes the `--from` baseline for B1 and B2 qualification.
-. After your confirmation, it advances the Application to the *broken revision* (`e891844`), which OpenShift rejects with SCC `FailedCreate` events.
+. It syncs the Argo CD Application to the *last-good revision* (`c6b90e3`) and extracts that chart to `/tmp/preflight-demo/last-good/charts/worker` — this becomes the `--from` baseline for B1 and B2 qualification.
+. After your confirmation, it advances the Application to the *broken revision* (`d5d5f18`), which OpenShift rejects with SCC `FailedCreate` events.
 
 The broken revision is already in git history — no changes are needed before staging.
 ====
@@ -68,7 +68,7 @@ bash scripts/deploy-demo.sh openshift stage \
 
 After the script completes:
 
-* The Argo CD Application (`preflight-worker`) is **Degraded** at SHA `e891844`
+* The Argo CD Application (`preflight-worker`) is **Degraded** at SHA `d5d5f18`
 * The last-good chart is extracted to `/tmp/preflight-demo/last-good/charts/worker`
 * SCC `FailedCreate` events are printed to the terminal
 
