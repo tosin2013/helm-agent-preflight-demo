@@ -1,3 +1,6 @@
+.Why this matters
+* xref:why-preflight.adoc[Why preflight — not another linter]
+
 .Run the demo
 * xref:prerequisites.adoc[Prerequisites]
 * xref:how-it-works.adoc[How it works]

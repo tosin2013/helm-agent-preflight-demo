@@ -14,8 +14,11 @@ Two walkthroughs · AI-assisted qualification · 24 minutes combined
 
 [NOTE]
 ====
-New to this tool?
-Read xref:how-it-works.adoc[How it works] first — it explains offline qualification, what `--from` and `--to` represent, how OpenCode fits in, and what the report fields prove.
+*Wondering why this tool exists when you already have conftest and admission controllers?*
+Read xref:why-preflight.adoc[Why preflight — not another linter] first.
+
+New to the mechanics?
+xref:how-it-works.adoc[How it works] explains offline qualification, what `--from` and `--to` represent, and what the report fields prove.
 ====
 
 [.walkthrough-cards,cols="1a,1a",frame=none,grid=none]

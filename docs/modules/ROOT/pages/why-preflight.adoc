@@ -1,0 +1,169 @@
+= Why preflight — not another linter
+:description: The gap that helm lint, conftest, and admission controllers leave open, and why a diff-based offline qualification gate fills it.
+
+Helm has linters.
+Kubernetes has admission controllers.
+CI pipelines have conftest scans.
+So why does a chart with a wildcard ClusterRole still reach production?
+And why does a chart that passes Argo CD sync refuse to run on OpenShift?
+
+This page answers both questions and explains where `helm preflight upgrade` sits in that landscape.
+
+== What existing tools check — and what they miss
+
+`helm lint` validates chart syntax and structure.
+It is not a security assessment.
+
+`helm template | conftest test` renders the candidate chart and evaluates it against Rego policies.
+It scans the candidate in isolation.
+
+Admission controllers (OPA Gatekeeper, Kyverno) enforce policy at apply time — *after* `helm upgrade` has already submitted resources to the cluster.
+
+None of them answer the question that matters during a code review:
+
+****
+*Did this change introduce a new policy violation that wasn't there before?*
+****
+
+A chart can have wildcard RBAC rules that have been in production for two years.
+Running conftest against a new candidate flags those wildcards — but they were already there.
+The candidate's real regression (a new wildcard resource the previous version didn't have) is invisible in an absolute scan, because both findings look identical.
+
+The existing pattern produces false urgency and missed regressions simultaneously.
+
+== The baseline distinction
+
+`helm preflight upgrade` takes two chart paths:
+
+* `--from` — the baseline: what is currently deployed
+* `--to` — the candidate: what you want to upgrade to
+
+It renders both charts, diffs the Kubernetes resource objects, and evaluates only the *delta* against policy.
+Findings that existed in the baseline appear as `pre_existing: true` and do not trigger a BLOCK.
+Findings the candidate introduces appear as `pre_existing: false` and do.
+
+This means teams can remediate existing debt on their own schedule.
+Only regressions block.
+
+The B3 control in the OpenShift walkthrough demonstrates what happens when you choose the wrong baseline — running the broken chart as its own `--from`:
+every violation appears `pre_existing: true` and the tool returns PASS.
+Not because the chart is safe, but because the gate measures regressions, not absolute state.
+*The baseline determines what counts as new.*
+
+== The tool landscape
+
+[cols="2,1,1,1",options="header"]
+|===
+|Tool |Diff-based |Offline |Fingerprinted report
+
+|Trivy
+|No
+|Yes
+|No
+
+|Checkov
+|No
+|Yes
+|No
+
+|Kubescape
+|No
+|Yes
+|No
+
+|Polaris
+|No
+|Yes
+|No
+
+|Conftest
+|No
+|Yes
+|No
+
+|*helm-agent-preflight*
+|*Yes*
+|Yes
+|*Yes*
+|===
+
+Every other tool in this space scans absolute state.
+None produce a tamper-evident report that ties the qualified artifact to the delivered artifact via SHA-256 hash chain.
+The fingerprint is what links "we checked it" to "we deployed it."
+
+== The numbers — these are not contrived scenarios
+
+The two violations in the demo (wildcard RBAC, privileged workload) are the most statistically common Helm misconfigurations in real charts:
+
+* Over https://github.com/search?q=apiGroups+%22*%22+resources+%22*%22+verbs+%22*%22+helm&type=code[23,000 public Helm charts] on GitHub contain wildcard `apiGroups`, `resources`, and `verbs` configurations.
+* A sample audit of Artifact Hub charts found https://allthingsopen.org/articles/detecting-vulnerabilities-public-helm-charts[41% ship RBAC bindings broader than the workload requires] and 68% run containers without a defined non-root user.
+* Convenience defaults from development (`securityContext.privileged: true`) routinely survive into production because no gate exists between chart authoring and delivery.
+
+The Kubernetes community has recognized this.
+KubeCon sessions on Helm security misconfigurations have appeared in https://kccnceu2024.sched.com/event/1YeOu/[2024] and https://talks.container-security.site/kubecon%20+%20cloudnativecon%20north%20america%202025/You-Deployed-What-Data-Driven-Lessons-on-Unsafe/[2025].
+No standard pre-upgrade gate has shipped from any of them.
+
+Helm itself has no https://github.com/helm/community/tree/main/hips[HIP (Helm Improvement Proposal)] for pre-upgrade policy gates.
+The community pattern is to let admission controllers catch violations at apply time — after the chart has already reached the cluster.
+
+== The OpenShift / Argo CD gap
+
+Track B demonstrates a failure mode specific to GitOps on OpenShift, but the underlying mechanism is universal.
+
+The sequence that produces a Degraded application:
+
+. Argo CD syncs the Deployment manifest → *accepted* (the Deployment YAML is valid; no webhook rejects it at this level)
+. The ReplicaSet controller tries to create Pods
+. https://www.redhat.com/en/blog/pod-admission-and-sccs-version-2-in-openshift[OpenShift's SCC admission plugin] runs — per Pod, at creation time, not at sync time
+. SCC tries every Security Context Constraint the ServiceAccount may use and rejects the Pod if none match
+. Result: Argo CD shows `Synced` and `Degraded` simultaneously
+
+The `FailedCreate` event is on the ReplicaSet — two ownership hops away from what the operator is watching.
+`kubectl get pods` shows nothing, because https://dev.to/florient_4262fab5463a691/openshift-securitycontextconstraints-why-your-upstream-helm-chart-refuses-to-start-pjj[the pods were never created].
+
+*Argo CD knows about Deployments.
+SCC knows about Pods.
+They operate at different levels.*
+
+A chart can pass `helm lint`, pass `conftest`, and pass Argo CD sync — and still fail to run on OpenShift.
+Preflight catches the violation offline, before the chart ever reaches Argo CD.
+
+The same gap exists on plain Kubernetes with https://codingprotocols.com/blog/kubernetes-pod-security-admission[Pod Security Admission (PSA)] enforcing the restricted profile.
+The chart reaches the cluster; the pods never start; the error is hidden in ReplicaSet events.
+
+== Where this fits in software engineering
+
+This is a *pre-merge offline quality gate* — a checkpoint that is repeatable, deterministic, and produces an audit artifact.
+
+The lineage:
+
+* *Change Advisory Boards (CAB)* — weekly human review of proposed changes before production. https://www.harness.io/blog/change-advisory-board-really-needed[Research shows] external approval processes negatively correlate with deployment frequency and restore time. High ceremony, inconsistent output, no tamper-evident trail.
+* *Automated CI quality gates* — repeatable, deterministic checkpoints a change must pass before promotion. Tests, lint, security scans. Fast but historically limited to absolute-state checks.
+* *Canary analysis* (Argo Rollouts, Flagger, https://sre.google/workbook/canarying-releases/[Google SRE canarying]) — routes live traffic to the candidate and evaluates it against SLOs. Requires a running cluster and real traffic.
+* *helm-agent-preflight* — renders the candidate, diffs it against the last deployed baseline, evaluates the delta against policy, and produces a fingerprinted verdict. No cluster. No traffic. No deployment.
+
+`no_deployment_occurred: true` in every report is the explicit statement of this boundary.
+
+== What the AI assistant adds
+
+A presenter reading raw JSON findings cannot explain them to an audience in real time.
+
+The AI runs `helm preflight upgrade`, reads the report, and narrates the verdict in plain language: which rule fired, which object it applies to, what `pre_existing: false` means for this specific finding, and what the smallest fix looks like — derived from the actual `json_path` in the report.
+
+The https://github.com/tosin2013/helm-agent-preflight/blob/main/skills/helm-preflight/SKILL.md[SKILL.md protocol] enforces this boundary: the AI cannot infer a verdict by reading chart YAML, cannot override a BLOCK, and cannot claim PASS without a tool-signed fingerprint.
+
+The tool makes the security decision.
+The AI explains it.
+
+== Sources
+
+* https://allthingsopen.org/articles/detecting-vulnerabilities-public-helm-charts[Detecting vulnerabilities in public Helm charts — All Things Open]
+* https://kccnceu2024.sched.com/event/1YeOu/[Misconfigurations in Helm Charts: How Far Are We from Automated Detection? — KubeCon EU 2024]
+* https://talks.container-security.site/kubecon%20+%20cloudnativecon%20north%20america%202025/You-Deployed-What-Data-Driven-Lessons-on-Unsafe/[You Deployed What?! Unsafe Helm Chart Defaults — KubeCon NA 2025]
+* https://nearform.com/digital-community/opa-policy-based-testing-of-helm-charts/[OPA policy-based testing of Helm charts — Nearform]
+* https://developers.redhat.com/articles/2026/07/07/why-your-rbac-linter-misses-privilege-escalation-chains-and-how-fix-it[Why your RBAC linter misses privilege escalation chains — Red Hat Developer]
+* https://www.redhat.com/en/blog/pod-admission-and-sccs-version-2-in-openshift[Pod Admission and SCCs in OpenShift — Red Hat]
+* https://dev.to/florient_4262fab5463a691/openshift-securitycontextconstraints-why-your-upstream-helm-chart-refuses-to-start-pjj[Why upstream Helm charts refuse to start on OpenShift — DEV.to]
+* https://codingprotocols.com/blog/kubernetes-pod-security-admission[Kubernetes Pod Security Admission — Coding Protocols]
+* https://www.harness.io/blog/change-advisory-board-really-needed[Do you really need a Change Advisory Board? — Harness]
+* https://sre.google/workbook/canarying-releases/[Canarying Releases — Google SRE Workbook]
