@@ -1,0 +1,4 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "instructions": "When asked to stage, run a cue (A1 A2 B1 B2 B3), qualify, deliver, reset, rehearse, or explain any part of this demo, follow the helm-preflight-demo skill exactly. Never invoke helm upgrade, kubectl apply, or Argo CD sync directly — always use scripts/deploy-demo.sh and wait for presenter approval before any cluster action."
+}
