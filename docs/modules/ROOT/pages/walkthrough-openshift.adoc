@@ -345,3 +345,110 @@ git checkout "$BROKEN_SHA" -- charts/worker/
 WARNING: This resets `charts/worker/` to the broken state in your working tree.
 Do not commit this directly to main — it is only for local rehearsal.
 Stash or discard it after rehearsal with `git checkout HEAD -- charts/worker/`.
+
+== Taking this further
+
+The walkthrough you just ran shows the gate working manually — a presenter
+running qualification, applying a fix, and triggering delivery.
+The same gate can be automated inside the OpenShift delivery chain at three
+levels, each moving the check earlier.
+
+=== OpenShift Pipelines (Tekton)
+
+A Tekton Task that runs `helm preflight upgrade` as a pipeline step.
+If the report verdict is BLOCK the Task fails, which fails the Pipeline, and
+Argo CD never sees the chart.
+
+[source,yaml]
+----
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: helm-preflight
+spec:
+  params:
+    - name: from-chart
+    - name: to-chart
+    - name: release-name
+    - name: namespace
+    - name: kube-version
+      default: "1.37"
+    - name: report-path
+      default: "/workspace/report/preflight.json"
+  steps:
+    - name: qualify
+      image: registry.access.redhat.com/ubi9/ubi:latest
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+        helm plugin install https://github.com/tosin2013/helm-agent-preflight
+        POLICY_DIR="$(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego"
+        helm preflight upgrade \
+          --from  "$(params.from-chart)" \
+          --to    "$(params.to-chart)" \
+          --release-name "$(params.release-name)" \
+          --namespace    "$(params.namespace)" \
+          --kube-version "$(params.kube-version)" \
+          --policy-dir   "$POLICY_DIR" \
+          --output-file  "$(params.report-path)"
+----
+
+The Task runs offline — `KUBECONFIG` does not need to reach the target cluster.
+Attach it before the Argo CD sync step in your Pipeline.
+
+=== Argo CD pre-sync hook
+
+https://argo-cd.readthedocs.io/en/stable/user-guide/resource_hooks/[Argo CD resource hooks]
+run Kubernetes Jobs at defined points in the sync lifecycle.
+A `PreSync` hook that runs preflight against the incoming revision would block
+the sync itself if the report is BLOCK — without any external pipeline.
+
+[source,yaml]
+----
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: preflight-presync
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: preflight
+          image: registry.access.redhat.com/ubi9/ubi:latest
+          command:
+            - /bin/bash
+            - -c
+            - |
+              helm plugin install https://github.com/tosin2013/helm-agent-preflight
+              POLICY_DIR="$(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego"
+              helm preflight upgrade \
+                --from  "$FROM_CHART" \
+                --to    "$TO_CHART" \
+                --release-name "$RELEASE_NAME" \
+                --namespace    "$NAMESPACE" \
+                --kube-version "1.37" \
+                --policy-dir   "$POLICY_DIR" \
+                --output-file  /tmp/preflight.json
+----
+
+This is the tightest possible integration: the gate runs inside the GitOps
+loop, before Argo CD applies any resource to the cluster.
+
+=== Red Hat Advanced Cluster Management (ACM)
+
+ACM governs policy across fleets of clusters.
+Before promoting a chart upgrade from a staging cluster to a fleet of
+production clusters, run preflight against each target cluster's last-good
+SHA and that environment's policy set.
+
+A BLOCK against any target environment's policy halts promotion for that
+cluster.
+The fingerprinted reports for each environment become the multi-cluster
+promotion audit trail — one PASS report per cluster, each tied by SHA-256
+to the chart that was delivered.
+
+See xref:why-preflight.adoc#_red_hat_and_openshift_integrations[Why preflight — Red Hat and OpenShift integrations] for the full context on all three integration points.

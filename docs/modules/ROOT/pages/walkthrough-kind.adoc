@@ -322,3 +322,139 @@ bash scripts/deploy-demo.sh kind reset --context "$KUBECONTEXT"
 ----
 
 This restores the good baseline so the walkthrough can be repeated from Step 1.
+
+== Taking this further
+
+The walkthrough you just ran demonstrates the security gate.
+The same tool and the same approach apply to three other workflows that matter to the Helm community.
+
+=== Developer self-service
+
+You may not have noticed, but you already ran this as a developer self-service workflow.
+Every qualification command used `KUBECONFIG=/dev/null` — no cluster access was required at any point.
+
+A developer changing a Helm chart can run the same check on their laptop before submitting a PR:
+
+[source,bash]
+----
+KUBECONFIG=/dev/null helm preflight upgrade \
+  --from <path-to-last-good-chart> \
+  --to   <path-to-my-candidate-chart> \
+  --release-name my-release \
+  --namespace my-namespace \
+  --kube-version 1.37 \
+  --policy-dir "$POLICY_DIR" \
+  --output-file /tmp/preflight-check.json
+----
+
+If the report is BLOCK, the developer fixes the violation before submitting.
+The PR that arrives for review has already passed the same gate the platform team applies.
+Review cycles shorten; the platform team stops being the last line of defence.
+
+=== Breaking change detection
+
+The diff that caught the wildcard ClusterRole can catch immutable field mutations too.
+
+When a Deployment selector label changes, Kubernetes rejects the upgrade because selector is immutable.
+`helm upgrade` fails mid-flight after partially applying resources.
+A preflight diff renders both charts and shows the selector change before any cluster is touched.
+
+To build this gate, write a Rego policy that flags changes to `$.spec.selector` on Deployments and `$.spec.volumeClaimTemplates` on StatefulSets.
+The diff already shows the change — the policy just needs to evaluate it.
+
+NOTE: Rego policies for immutable field detection are not yet included in the upstream plugin.
+This is an open contribution opportunity.
+See xref:why-preflight.adoc#_beyond_security_three_more_use_cases[Why preflight — breaking change detection] for the full context.
+
+=== Chart maintainer CI — dogfood
+
+A chart maintainer publishing to Artifact Hub has no standard way to verify that version 1.5 does not introduce regressions relative to 1.4.
+Preflight in a GitHub Actions workflow closes this.
+
+The https://github.com/tosin2013/helm-agent-preflight[helm-agent-preflight] plugin itself uses this pattern in its own CI — qualifying each release of its example charts against the previous version before publishing.
+This is the dogfood case: the tool that runs the gate also passes through the gate.
+
+A minimal GitHub Actions workflow:
+
+[source,yaml]
+----
+name: Preflight CI
+
+on:
+  pull_request:
+    paths: ['charts/**']
+
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install Helm
+        uses: azure/setup-helm@v4
+        with:
+          version: '4.3.1'
+
+      - name: Install preflight plugin
+        run: helm plugin install https://github.com/tosin2013/helm-agent-preflight
+
+      - name: Install preflight plugin
+        run: |
+          helm plugin install https://github.com/tosin2013/helm-agent-preflight
+          export POLICY_DIR="$(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego"
+          echo "POLICY_DIR=$POLICY_DIR" >> "$GITHUB_ENV"
+
+      - name: Qualify RBAC escalation example (expect BLOCK)
+        run: |
+          preflight_exit=0
+          helm preflight upgrade \
+            --from examples/rbac-escalation/baseline \
+            --to   examples/rbac-escalation/candidate \
+            --release-name rbac-test --namespace default \
+            --kube-version 1.37 \
+            --policy-dir "$POLICY_DIR" \
+            --output-file reports/rbac-escalation.json || preflight_exit=$?
+          [ "$preflight_exit" -eq 2 ] || \
+            (echo "Expected BLOCK (exit 2), got $preflight_exit" && exit 1)
+
+      - name: Qualify privileged container example (expect BLOCK)
+        run: |
+          preflight_exit=0
+          helm preflight upgrade \
+            --from examples/privileged-container/baseline \
+            --to   examples/privileged-container/candidate \
+            --release-name workload-test --namespace default \
+            --kube-version 1.37 \
+            --policy-dir "$POLICY_DIR" \
+            --output-file reports/privileged-container.json || preflight_exit=$?
+          [ "$preflight_exit" -eq 2 ] || \
+            (echo "Expected BLOCK (exit 2), got $preflight_exit" && exit 1)
+
+      - name: Qualify safe upgrade example (expect PASS)
+        run: |
+          helm preflight upgrade \
+            --from examples/safe-upgrade/baseline \
+            --to   examples/safe-upgrade/candidate \
+            --release-name safe-test --namespace default \
+            --kube-version 1.37 \
+            --policy-dir "$POLICY_DIR" \
+            --output-file reports/safe-upgrade.json
+
+      - name: Upload preflight reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: preflight-reports
+          path: reports/
+----
+
+The upstream https://github.com/tosin2013/helm-agent-preflight[helm-agent-preflight] repo uses exactly this workflow.
+Each example pair (`baseline/` → `candidate/`) is a test case for the policies:
+
+* `rbac-escalation` must BLOCK — if a policy change accidentally stops catching wildcard RBAC, CI fails
+* `privileged-container` must BLOCK — same for privileged workloads
+* `safe-upgrade` must PASS — a correct chart must not regress
+
+This turns the example charts into a policy regression test suite.
+The tool qualifies itself before every release — dogfood.
