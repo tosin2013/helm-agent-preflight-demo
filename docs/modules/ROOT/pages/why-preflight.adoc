@@ -215,6 +215,58 @@ The fingerprinted report becomes a release artifact — a tamper-evident record 
 This is the dogfood case: the same gate the demo shows for Helm upgrades applies to the chart authoring and release workflow.
 The upstream `helm-agent-preflight` plugin runs this check on its own chart releases.
 
+== Compliance and audit evidence
+
+Security policy enforcement is one use case.
+Provability is a separate one — and it matters to a different audience: auditors, CISOs, and compliance teams.
+
+PCI-DSS, SOC 2, HIPAA, and FedRAMP all require evidence that changes were reviewed before reaching production.
+The standard answer is a Change Advisory Board (CAB) or a manual approval ticket.
+Both leave paper trails that are inconsistent and hard to verify.
+
+The preflight report is machine-verifiable audit evidence:
+
+* The `fingerprint` field is a SHA-256 digest over the input chart hashes, the tool version, and the timestamp.
+  An auditor can take that fingerprint, provide the same two chart directories and tool version, and produce an identical fingerprint — proving that the exact chart that was qualified is the chart that was delivered.
+* The `run_metadata.no_deployment_occurred: true` field is a hard guarantee written by the tool.
+  It is not a note in a ticket. It is a field the tool sets only after completing its pipeline without touching a cluster.
+* The `evidence.completeness: COMPLETE` field confirms all checks ran — nothing was skipped, nothing was inconclusive.
+
+The `deliver` step in this demo enforces the chain: delivery is blocked unless the report is PASS, COMPLETE, and the chart on disk matches the report's recorded SHA-256 hash.
+The fingerprint links the qualification event to the delivery event.
+An auditor reviewing the deployment record can verify that link without trusting any person's statement.
+
+This turns a human approval process into a machine-verifiable evidence chain — faster, cheaper, and more reliable than a CAB.
+
+== Kubernetes version compatibility
+
+`helm preflight upgrade` uses the `--kube-version` flag to validate chart resources against a specific Kubernetes API schema — offline, before any cluster is touched.
+
+This matters in two scenarios:
+
+*Deploying to a target cluster version:*
+If your team runs multiple clusters at different Kubernetes versions (dev at 1.29, production at 1.27), a chart that renders cleanly in dev may use an API that does not exist in production.
+Running preflight with `--kube-version 1.27` on the production candidate surfaces that incompatibility before the chart reaches the production cluster.
+
+*Planning a cluster upgrade:*
+Before upgrading a cluster from 1.26 to 1.28, run preflight against your installed charts with `--kube-version 1.28`.
+If a chart uses a deprecated or removed API (`networking.k8s.io/v1beta1/Ingress` was removed in 1.22, `policy/v1beta1/PodSecurityPolicy` in 1.25), `helm template` will fail to render against that schema and preflight returns `INDETERMINATE` — the signal to fix the chart before the cluster upgrade proceeds.
+
+[source,bash]
+----
+# Check whether a chart is compatible with Kubernetes 1.28 before upgrading
+helm preflight upgrade \
+  --from charts/my-chart/baseline \
+  --to   charts/my-chart/candidate \
+  --release-name my-release --namespace my-namespace \
+  --kube-version 1.28 \
+  --policy-dir "$POLICY_DIR" \
+  --output-file /tmp/compat-check.json
+----
+
+An `INDETERMINATE` verdict with a render failure tells you exactly which chart and which resource has the incompatibility — offline, before any cluster is involved.
+This is the same offline guarantee that makes security qualification reproducible: the check runs on a laptop, in CI, or in an air-gapped environment with no cluster access needed.
+
 == Red Hat and OpenShift integrations
 
 The OpenShift ecosystem offers three natural extension points for preflight — each moving the gate earlier in the delivery chain.
