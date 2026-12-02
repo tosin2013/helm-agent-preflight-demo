@@ -95,19 +95,69 @@ Without `$SKILL`, an AI might skip the tool and give you its opinion of the char
 With it, the AI is constrained to the tool's output.
 ====
 
-The command shape for OpenCode is:
+== How the demo loads automatically
+
+This repo includes a file called `opencode.json` at its root.
+When you run OpenCode from inside the repo directory, it reads that file and
+loads the demo skill automatically — no flags, no variables to export.
+
+The demo skill lives at `.opencode/skills/helm-preflight-demo/SKILL.md`.
+It knows every step of the demo: the cue labels (A1, A2, B1, B2, B3), the
+chart paths, the script commands, and the expected outcomes for each track.
+
+This means your commands stay short:
 
 [source,bash]
 ----
-KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- "your prompt here"
+KUBECONFIG=/dev/null opencode run -- "Run cue A1"
+KUBECONFIG=/dev/null opencode run -- "Stage Track A"
+KUBECONFIG=/dev/null opencode run -- "Deliver Track A"
 ----
 
-`KUBECONFIG=/dev/null` prevents the AI session from accidentally reading live cluster state during the offline qualification step.
-The underlying `helm preflight upgrade` command does not contact the cluster regardless — `--kube-version` is used for Kubernetes schema validation only.
-But setting `KUBECONFIG=/dev/null` makes this guarantee visible and enforces it at the session level.
+[NOTE]
+====
+*What is opencode.json?*
 
-If you are using a different AI tool, paste the prompt text directly into its chat or command interface.
-The prompts in the walkthroughs are self-contained — they include all the flags the AI needs.
+It is a project-level config file that OpenCode reads when it starts.
+It does not contain your API key or provider settings — those stay in
+`~/.config/opencode/opencode.json` on your machine and are never shared.
+The repo's `opencode.json` only adds demo-specific instructions for the AI
+when it runs from this directory.
+====
+
+The demo skill (this repo) and the qualification skill (the upstream
+helm-agent-preflight plugin) are separate by design:
+
+* *Demo skill* — knows the cue labels, script commands, chart paths, and
+  audience narration for this specific demo. Improvements here benefit
+  everyone running this demo.
+* *Qualification skill* — knows how to invoke `helm preflight upgrade`,
+  read the report fields, and narrate findings to any audience with any
+  chart. Improvements there benefit every user of the plugin, not just
+  this demo.
+
+If you are using a different AI tool (Claude Code, Cursor, Copilot), paste
+the full prompt text from the walkthrough into its chat interface.
+The walkthroughs include both the short form (for OpenCode with the demo
+skill loaded) and the full prompt text as a fallback.
+
+== The command shape
+
+[source,bash]
+----
+KUBECONFIG=/dev/null opencode run -- "Run cue A1"
+----
+
+`KUBECONFIG=/dev/null` prevents the AI session from accidentally reading
+live cluster state during the offline qualification step.
+The underlying `helm preflight upgrade` command does not contact the cluster
+regardless — `--kube-version` is used for Kubernetes schema validation only.
+But setting `KUBECONFIG=/dev/null` makes this guarantee explicit and
+enforces it at the session level.
+
+If you are using a different AI tool, paste the prompt text directly into
+its chat or command interface.
+The walkthroughs include the full prompts with all flags for that path.
 
 == Reading the report
 

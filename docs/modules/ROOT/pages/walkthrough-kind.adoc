@@ -64,14 +64,7 @@ The AI will run `helm preflight upgrade`, read the report, explain every finding
 
 [source,bash]
 ----
-KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- \
-  "Run helm preflight upgrade with --from charts/rbac-reader/good \
-   --to charts/rbac-reader/wildcard --release-name preflight-kind \
-   --namespace preflight-kind --kube-version 1.37 \
-   --policy-dir $POLICY_DIR \
-   --output-file reports/a1.json. Read the report, name each new finding \
-   with its rule ID and the object it applies to, and show the smallest \
-   diff that would make it pass."
+KUBECONFIG=/dev/null opencode run -- "Run cue A1"
 ----
 
 [TIP]
@@ -203,13 +196,7 @@ In a real workflow you would apply and commit the agent's proposed patch before 
 
 [source,bash]
 ----
-KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- \
-  "Rerun helm preflight upgrade with --from charts/rbac-reader/good \
-   --to charts/rbac-reader/fixed --release-name preflight-kind \
-   --namespace preflight-kind --kube-version 1.37 \
-   --policy-dir $POLICY_DIR \
-   --output-file reports/a2.json. Show the verdict, fingerprint, \
-   diff summary, evidence completeness, and no_deployment_occurred."
+KUBECONFIG=/dev/null opencode run -- "Run cue A2"
 ----
 
 === What the AI does and says
