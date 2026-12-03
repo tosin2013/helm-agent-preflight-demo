@@ -180,6 +180,48 @@ verify_chart_content_matches_git() {
 }
 
 # ---------------------------------------------------------------------------
+# Argo CD CLI helpers
+# ---------------------------------------------------------------------------
+
+# Returns 0 if the argocd CLI is configured and usable (server + auth).
+argocd_is_configured() {
+  argocd context --short 2>/dev/null | grep -q '.' && \
+    argocd app list &>/dev/null
+}
+
+# Print rich application status via argocd CLI (operation result + resource tree).
+# Falls back silently if argocd is not configured.
+argo_show_status() {
+  local app_name="$1"
+  if argocd_is_configured 2>/dev/null; then
+    printf '\n\033[1;37m=== ArgoCD Application Status ===\033[0m\n'
+    argocd app get "$app_name" --show-operation 2>/dev/null || true
+    printf '\n'
+  fi
+}
+
+# Print per-resource sync and health detail from the ArgoCD resource tree.
+# When the AI reads this it can explain exactly which resource is failing and why.
+argo_show_resources() {
+  local app_name="$1"
+  local ctx="$2"
+  local demo_ns="$3"
+  if argocd_is_configured 2>/dev/null; then
+    printf '\n\033[1;37m=== Resource Tree ===\033[0m\n'
+    argocd app resources "$app_name" 2>/dev/null || true
+    printf '\n'
+  fi
+  # Always show Deployment rollout status and FailedCreate events via kubectl
+  # so the broken state is visible even without argocd CLI.
+  printf '\033[1;37m=== Deployment rollout status ===\033[0m\n'
+  kubectl --context "$ctx" rollout status deployment -n "$demo_ns" --timeout=5s 2>/dev/null || true
+  printf '\033[1;37m=== SCC rejection events ===\033[0m\n'
+  kubectl --context "$ctx" get events -n "$demo_ns" \
+    --field-selector reason=FailedCreate \
+    --sort-by=.lastTimestamp 2>/dev/null | tail -3 || true
+}
+
+# ---------------------------------------------------------------------------
 # Argo CD polling
 # ---------------------------------------------------------------------------
 wait_for_argo_health() {
@@ -198,6 +240,7 @@ wait_for_argo_health() {
     printf '  [%3ds] health=%s\n' "$elapsed" "$current_health"
     if [[ "$current_health" == "$target_health" ]]; then
       ok "Application '$app_name' is $target_health."
+      argo_show_status "$app_name"
       return 0
     fi
     sleep "$POLL_INTERVAL"
@@ -227,11 +270,15 @@ wait_for_argo_broken() {
     printf '  [%3ds] health=%s sync=%s\n' "$elapsed" "$current_health" "$current_sync"
     if [[ "$current_health" == "Degraded" ]]; then
       ok "Application '$app_name' is Degraded (broken revision applied)."
+      argo_show_status "$app_name"
       return 0
     fi
     # SCC blocks pods at admission — ArgoCD stays Progressing with sync=Synced
     if [[ "$current_health" == "Progressing" && "$current_sync" == "Synced" ]]; then
       ok "Application '$app_name' is Progressing+Synced — broken revision applied, SCC blocking pods at admission."
+      # Show full resource detail so an AI assistant reading this output can explain
+      # exactly which resource is blocked and why (SCC FailedCreate on the Deployment RS)
+      argo_show_status "$app_name"
       return 0
     fi
     sleep "$POLL_INTERVAL"
@@ -246,15 +293,32 @@ argo_sync() {
   local app_name="$3"
   local target_sha="$4"
 
-  info "Patching Application '$app_name' targetRevision → $target_sha"
-  kubectl --context "$ctx" patch application "$app_name" -n "$argo_ns" \
-    --type=merge \
-    -p "{\"spec\":{\"source\":{\"targetRevision\":\"$target_sha\"}}}"
+  if argocd_is_configured 2>/dev/null; then
+    info "Syncing '$app_name' to $target_sha via argocd CLI..."
+    # Patch the targetRevision first so the CLI sync uses the right revision
+    kubectl --context "$ctx" patch application "$app_name" -n "$argo_ns" \
+      --type=merge \
+      -p "{\"spec\":{\"source\":{\"targetRevision\":\"$target_sha\"}}}" &>/dev/null
+    # argocd app sync streams live progress — good output for AI readers
+    argocd app sync "$app_name" --revision "$target_sha" --prune=false --async 2>/dev/null \
+      || {
+        # Fall through to kubectl patch if CLI sync fails (e.g. already in sync)
+        kubectl --context "$ctx" patch application "$app_name" -n "$argo_ns" \
+          --type=merge \
+          -p "{\"operation\":{\"initiatedBy\":{\"username\":\"deploy-demo\"},\"sync\":{\"revision\":\"$target_sha\",\"prune\":false,\"dryRun\":false}}}" \
+          &>/dev/null
+      }
+  else
+    info "Patching Application '$app_name' targetRevision → $target_sha"
+    kubectl --context "$ctx" patch application "$app_name" -n "$argo_ns" \
+      --type=merge \
+      -p "{\"spec\":{\"source\":{\"targetRevision\":\"$target_sha\"}}}"
 
-  info "Triggering manual sync via operation patch..."
-  kubectl --context "$ctx" patch application "$app_name" -n "$argo_ns" \
-    --type=merge \
-    -p "{\"operation\":{\"initiatedBy\":{\"username\":\"deploy-demo\"},\"sync\":{\"revision\":\"$target_sha\",\"prune\":false,\"dryRun\":false}}}"
+    info "Triggering manual sync via operation patch..."
+    kubectl --context "$ctx" patch application "$app_name" -n "$argo_ns" \
+      --type=merge \
+      -p "{\"operation\":{\"initiatedBy\":{\"username\":\"deploy-demo\"},\"sync\":{\"revision\":\"$target_sha\",\"prune\":false,\"dryRun\":false}}}"
+  fi
 
   ok "Sync triggered for $target_sha."
 }
