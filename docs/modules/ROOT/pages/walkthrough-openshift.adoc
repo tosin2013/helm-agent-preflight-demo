@@ -107,7 +107,8 @@ After the script completes:
 
 [TIP]
 ====
-Add `--yes` to skip the interactive confirmation prompt when running non-interactively:
+Add `--yes` to skip the interactive confirmation prompt when running non-interactively.
+====
 
 [source,bash]
 ----
@@ -117,7 +118,6 @@ bash scripts/deploy-demo.sh openshift stage \
   --broken-sha "$BROKEN_SHA" \
   --yes
 ----
-====
 
 == Step 2 — Show the evidence
 
