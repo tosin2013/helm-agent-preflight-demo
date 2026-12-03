@@ -93,7 +93,16 @@ Run each cue by name — the flags below are what to pass to `helm preflight upg
 
 For every cue: `--kube-version $KUBE_VERSION`, `--policy-dir $POLICY_DIR`, `--output-file reports/<cue>.json`.
 
-After each cue: report verdict, fingerprint, findings (rule_id + object + pre_existing), diff summary, evidence completeness, and no_deployment_occurred.
+After each cue, report all of the following from the JSON report — read the values, do not infer them:
+
+- `verdict` (PASS / BLOCK)
+- `fingerprint`
+- `security_findings[]`: for each finding, `rule_id`, `object.name`, `pre_existing`
+- `diff_summary`: `added_count`, `modified_count`, `removed_count` — and for each modified object, name the resource and the specific field path that changed (e.g. `ClusterRole/preflight-kind-reader $.rules[0].resources`)
+- `evidence.completeness` (COMPLETE / PARTIAL)
+- `run_metadata.no_deployment_occurred`
+
+**RBAC-001 and RBAC-002 fire on `"*"` wildcards only** — adding explicit named resources (e.g. `configmaps`) does not trigger them. If the audience asks why adding `configmaps` returned PASS, explain: the policies check for wildcard expansion, not for the presence of specific new resources. A wrong baseline would be needed to flag a new explicit resource as a regression.
 
 **B3 is a control step** — it shows the audience what happens when the wrong baseline is chosen. Narrate: "PASS because both violations already existed in the baseline — the gate only blocks what the candidate *adds*."
 

@@ -1,3 +1,5 @@
 reports/*.json
+# Reference qualification reports committed as audit artifacts
+!reports/c1.json
 /tmp/preflight-demo/
 /build/

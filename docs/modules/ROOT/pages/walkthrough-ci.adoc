@@ -141,6 +141,17 @@ The AI reads the CI pattern, understands your chart structure, identifies the ri
 baseline approach, and proposes the adapted workflow.
 Do this once — after that the CI runs automatically on every PR.
 
+[IMPORTANT]
+====
+*If presenting Pattern A live:* the AI generates YAML — it does not run it.
+Validate the generated workflow before the demo by running it in your repo
+or comparing it against the GitHub Actions template in this walkthrough.
+An AI-generated flag or path typo will only surface at run time.
+For a demo where you need a verified result, show the upstream
+https://github.com/tosin2013/helm-agent-preflight[helm-agent-preflight CI run]
+as evidence instead — the tool qualifies its own charts on every PR.
+====
+
 === Pattern B — CVE triage (reusable for any new disclosure)
 
 When a CVE is disclosed that affects RBAC or workload security:

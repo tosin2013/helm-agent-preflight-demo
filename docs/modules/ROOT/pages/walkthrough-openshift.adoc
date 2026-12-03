@@ -101,7 +101,16 @@ The broken revision is already in git history — no changes are needed before s
 ====
 
 This applies the Argo CD manifests, syncs the last-good revision to Healthy, extracts the last-good chart locally, then advances to the broken revision.
-You are prompted to confirm before the Application is made Degraded.
+You are prompted to confirm before the Application is advanced to the broken revision.
+
+[NOTE]
+====
+The ArgoCD UI shows the Application as *Progressing*, not *Degraded*, after the broken revision is applied.
+This is expected on OpenShift: SCC blocks the pods at admission before any Pod objects are created, so the
+Deployment controller never fires `ProgressDeadlineExceeded` and ArgoCD health stays at Progressing.
+The evidence to show the audience is the `FailedCreate` events and the `0/1` Deployment ready count —
+both are printed automatically by the stage script.
+====
 
 [source,bash]
 ----
@@ -113,7 +122,7 @@ bash scripts/deploy-demo.sh openshift stage \
 
 After the script completes:
 
-* The Argo CD Application (`preflight-worker`) is **Degraded** at SHA `1a53494`
+* The Argo CD Application (`preflight-worker`) is **Progressing** at SHA `1a53494` — no pods running, SCC `FailedCreate` events visible (see note above)
 * The last-good chart is extracted to `/tmp/preflight-demo/last-good/charts/worker`
 * SCC `FailedCreate` events are printed to the terminal
 
@@ -122,7 +131,7 @@ NOTE: Add `--yes` to skip the interactive confirmation prompt if running non-int
 
 == Step 2 — Show the evidence
 
-Before qualifying, show the audience why the Application is Degraded.
+Before qualifying, show the audience why the Application is not healthy.
 
 [source,bash]
 ----
@@ -147,7 +156,7 @@ The diff shows two additions to the broken revision:
 [NOTE]
 ====
 The `--from` path points to the *extracted last-good chart* at `/tmp/preflight-demo/last-good/charts/worker`, not to the current cluster state.
-Preflight renders both charts offline — the Degraded Application on the cluster has no effect on the qualification result.
+Preflight renders both charts offline — the stalled Application on the cluster has no effect on the qualification result.
 
 The broken revision adds two violations relative to the last-good baseline:
 
@@ -382,7 +391,7 @@ bash scripts/deploy-demo.sh openshift reset \
   --last-good-sha "$LAST_GOOD_SHA"
 ----
 
-This restores the Application to `Degraded` at `$BROKEN_SHA`, resets `charts/worker/` in the working tree to the broken state, and re-extracts the last-good chart to `/tmp/preflight-demo/last-good/` if a `--last-good-sha` is supplied.
+This restores the Application to `Progressing` (broken) at `$BROKEN_SHA`, resets `charts/worker/` in the working tree to the broken state, and re-extracts the last-good chart to `/tmp/preflight-demo/last-good/` if a `--last-good-sha` is supplied.
 
 == Taking this further
 

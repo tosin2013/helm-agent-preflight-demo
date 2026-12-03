@@ -1,0 +1,136 @@
+{
+  "schema_version": "1.0.0",
+  "tool": {
+    "name": "helm-agent-preflight",
+    "version": "v0.1.0-dev",
+    "commit": "3dbdb2a"
+  },
+  "operation": {
+    "type": "upgrade",
+    "offline_mode": true,
+    "timestamp_utc": "2026-12-02T19:34:18Z",
+    "no_deployment_occurred": true
+  },
+  "verdict": "BLOCK",
+  "inputs": {
+    "from_chart": {
+      "path": "examples/chart-release/v1.4",
+      "sha256": "bc908a6d7a2568930b3c044e6905b20a2d812ea4530b709abbce693715ac7ed9"
+    },
+    "to_chart": {
+      "path": "examples/chart-release/v1.5",
+      "sha256": "e623e07197ab05cf7a9eb4a4a05385d9bff66cefc4f423a1897d5581b815447d"
+    },
+    "values_file": {
+      "path": "",
+      "sha256": ""
+    },
+    "release_name": "my-reader",
+    "namespace": "default",
+    "kubernetes_version": "1.37",
+    "policy_file": {
+      "path": "/home/vpcuser/.local/share/helm/plugins/helm-agent-preflight/policies/rego",
+      "sha256": "070bc6a84c6721b80747f7d5a0a005328ee2e35cd28258109e75c724f23b1e48"
+    }
+  },
+  "rendering": {
+    "stability_confirmed": true
+  },
+  "diff_summary": {
+    "added_count": 0,
+    "modified_count": 1,
+    "removed_count": 0,
+    "added": [],
+    "modified": [
+      {
+        "key": {
+          "api_version": "rbac.authorization.k8s.io/v1",
+          "kind": "ClusterRole",
+          "namespace": "",
+          "name": "my-reader-reader"
+        },
+        "changes": [
+          {
+            "path": "$.rules",
+            "baseline": [
+              {
+                "apiGroups": [
+                  ""
+                ],
+                "resources": [
+                  "pods",
+                  "services",
+                  "configmaps"
+                ],
+                "verbs": [
+                  "get",
+                  "list",
+                  "watch"
+                ]
+              }
+            ],
+            "candidate": [
+              {
+                "apiGroups": [
+                  "*"
+                ],
+                "resources": [
+                  "*"
+                ],
+                "verbs": [
+                  "*"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "removed": []
+  },
+  "security_findings": [
+    {
+      "rule_id": "RBAC-001",
+      "severity": "CRITICAL",
+      "object": {
+        "api_version": "",
+        "kind": "ClusterRole",
+        "namespace": "",
+        "name": "my-reader-reader"
+      },
+      "json_path": "$.rules[0].resources",
+      "message": "wildcard (*) in resources grants access to all resource types",
+      "verdict_contribution": "BLOCK",
+      "pre_existing": false,
+      "evaluator": "conftest"
+    },
+    {
+      "rule_id": "RBAC-002",
+      "severity": "CRITICAL",
+      "object": {
+        "api_version": "",
+        "kind": "ClusterRole",
+        "namespace": "",
+        "name": "my-reader-reader"
+      },
+      "json_path": "$.rules[0].verbs",
+      "message": "wildcard (*) in verbs grants all operations",
+      "verdict_contribution": "BLOCK",
+      "pre_existing": false,
+      "evaluator": "conftest"
+    }
+  ],
+  "evidence": {
+    "completeness": "COMPLETE",
+    "limitations": [],
+    "helm_exit_code_baseline": 0,
+    "helm_exit_code_candidate": 0
+  },
+  "fingerprint": "4bb77e9484765325385cfc02681f0558a0a5b6cacf05e7effe194071eceab48e",
+  "run_metadata": {
+    "agent_session_id": null,
+    "human_runnable": true,
+    "no_cluster_credentials": true,
+    "no_deployment_occurred": true
+  }
+}
