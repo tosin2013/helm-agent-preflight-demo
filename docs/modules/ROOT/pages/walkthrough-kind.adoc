@@ -39,7 +39,16 @@ bash scripts/deploy-demo.sh kind stage \
   --context "$KUBECONTEXT"
 ----
 
-Expected output ends with the live ClusterRole showing explicit `pods` and `services` with `get`, `list`, `watch` verbs — no wildcards, no `configmaps` yet.
+Verify the baseline is in place:
+
+[source,bash]
+----
+kubectl --context "$KUBECONTEXT" get clusterrole "${RELEASE}-reader" \
+  -o jsonpath='{.rules}' | jq .
+----
+
+Expected: one rule with `apiGroups: [""]`, `resources: ["pods","services"]`, `verbs: ["get","list","watch"]`.
+No wildcards, no `configmaps` yet.
 
 == Step 2 — Qualify the wildcard candidate (A1)
 
@@ -327,19 +336,22 @@ The same tool and the same approach apply to three other workflows that matter t
 You may not have noticed, but you already ran this as a developer self-service workflow.
 Every qualification command used `KUBECONFIG=/dev/null` — no cluster access was required at any point.
 
-A developer changing a Helm chart can run the same check on their laptop before submitting a PR:
+A developer changing a Helm chart can run the same check on their laptop before submitting a PR.
+Using the charts already in this repo as a concrete example:
 
 [source,bash]
 ----
 KUBECONFIG=/dev/null helm preflight upgrade \
-  --from <path-to-last-good-chart> \
-  --to   <path-to-my-candidate-chart> \
+  --from charts/rbac-reader/good \
+  --to   charts/rbac-reader/wildcard \
   --release-name my-release \
   --namespace my-namespace \
   --kube-version 1.37 \
   --policy-dir "$POLICY_DIR" \
   --output-file /tmp/preflight-check.json
 ----
+
+For your own chart: replace `--from` with the last published version and `--to` with your candidate.
 
 If the report is BLOCK, the developer fixes the violation before submitting.
 The PR that arrives for review has already passed the same gate the platform team applies.
@@ -369,6 +381,13 @@ The https://github.com/tosin2013/helm-agent-preflight[helm-agent-preflight] plug
 This is the dogfood case: the tool that runs the gate also passes through the gate.
 
 A minimal GitHub Actions workflow:
+
+[NOTE]
+====
+The example paths below (`examples/rbac-escalation/`, `examples/privileged-container/`, `examples/safe-upgrade/`)
+exist in the upstream https://github.com/tosin2013/helm-agent-preflight[helm-agent-preflight] plugin repo, not in this demo repo.
+Adapt them to your own chart paths.
+====
 
 [source,yaml]
 ----

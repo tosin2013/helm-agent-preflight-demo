@@ -174,11 +174,24 @@ Running, and applies the `helm-preflight` Task to the demo namespace.
 
 ==== Environment variables
 
+If you completed Track B, `OCP_CONTEXT` and `DEMO_NS` are already set.
+If starting fresh:
+
 [source,bash]
 ----
-export OCP_CONTEXT="<your-ocp-context>"    # same context used in Track B
-export DEMO_NS="preflight-gitops-demo"
+source scripts/env-openshift.sh
 ----
+
+==== Verify the Task is ready
+
+After `setup-openshift-pipelines.sh` completes, confirm the Task was applied:
+
+[source,bash]
+----
+oc --context "$OCP_CONTEXT" get task helm-preflight -n "$DEMO_NS"
+----
+
+Expected: `task.tekton.dev/helm-preflight` — if not found, re-run `setup-openshift-pipelines.sh`.
 
 ==== Step — Run the CI qualification gate live
 
@@ -392,6 +405,9 @@ jobs:
 
       - name: Extract previous release baseline
         run: |
+          # git describe requires at least one tag. If your repo has no tags yet,
+          # extract the previous release by SHA instead:
+          #   git archive <prev-sha> charts/my-chart | tar -x -C /tmp/baseline
           PREV_TAG=$(git describe --tags --abbrev=0 HEAD^)
           mkdir -p /tmp/baseline
           git archive "$PREV_TAG" charts/my-chart | tar -x -C /tmp/baseline

@@ -105,8 +105,19 @@ After the script completes:
 * The last-good chart is extracted to `/tmp/preflight-demo/last-good/charts/worker`
 * SCC `FailedCreate` events are printed to the terminal
 
-NOTE: Add `--yes` to skip the interactive confirmation prompt if running non-interactively:
-`bash scripts/deploy-demo.sh openshift stage --context "$OCP_CONTEXT" --last-good-sha "$LAST_GOOD_SHA" --broken-sha "$BROKEN_SHA" --yes`
+[TIP]
+====
+Add `--yes` to skip the interactive confirmation prompt when running non-interactively:
+
+[source,bash]
+----
+bash scripts/deploy-demo.sh openshift stage \
+  --context "$OCP_CONTEXT" \
+  --last-good-sha "$LAST_GOOD_SHA" \
+  --broken-sha "$BROKEN_SHA" \
+  --yes
+----
+====
 
 == Step 2 — Show the evidence
 
@@ -193,6 +204,13 @@ Expected:
 
 [NOTE]
 ====
+Run this step immediately after B1 and before applying the fix in Step 5.
+B3 uses the broken chart as its own baseline to demonstrate that a wrong `--from` produces a meaningless verdict.
+Running it after the fix would change the chart content and produce different output.
+====
+
+[NOTE]
+====
 This step shows what happens when the baseline is wrong.
 Using the broken chart as its own `--from` means both violations already existed in the "baseline" — so both are marked `pre_existing: true` and the tool returns PASS.
 
@@ -226,28 +244,31 @@ Using the broken chart as its own baseline marks both violations as pre-existing
 
 == Step 5 — Apply the fix
 
-The agent proposes (or you apply directly) removing `privileged: true` and the `hostPath` volume:
+The agent proposes removing `privileged: true` and the `hostPath` volume.
+Apply the fix with one command — no manual editing required:
 
 [source,bash]
 ----
-# Review what the fix looks like before applying:
-git show HEAD:charts/worker/templates/deployment.yaml   # currently broken
+bash scripts/apply-fix-worker.sh
 ----
 
-Edit `charts/worker/templates/deployment.yaml`:
+The script removes `privileged: true`, the `volumeMounts:` block, and the `volumes:` hostPath block,
+then restores a minimal SCC-compliant `securityContext`.
+It verifies the rendered template contains no `privileged` or `hostPath` before exiting.
 
-* Remove `privileged: true` from the container `securityContext`
-* Remove the `volumes:` block with the `hostPath` entry
-* Remove the `volumeMounts:` block referencing `host-data`
-* Leave `DEMO_REVISION: "v2"` and all SCC-compatible settings in place
-
-Confirm the result renders one Deployment with no hostPath or privileged flag:
-
-[source,bash]
+Expected output:
 ----
-helm template test charts/worker | grep -E 'privileged|hostPath'
-# should return no output
+[INFO]  Applying security fix...
+[OK]    deployment.yaml patched.
+[OK]    Rendered template is clean — no privileged or hostPath.
 ----
+
+[TIP]
+====
+If you want to review the diff before the script applies it:
+`git show HEAD:charts/worker/templates/deployment.yaml` shows the current broken state.
+The script uses an exact string match — it will refuse to patch if the file doesn't match the expected broken pattern.
+====
 
 == Step 6 — Requalify the fixed candidate (B2)
 
