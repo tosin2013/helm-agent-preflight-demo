@@ -151,7 +151,7 @@ separate evidence of the same decision."
 
 ### Track B — OpenShift/enterprise audience
 
-Opening (Degraded state): "This chart merged without a qualification check.
+Opening (Progressing, Pods refused): "This chart merged without a qualification check.
 Argo CD applied the Deployment, then OpenShift refused to create its Pods
 because the SCC rejected the privileged container and the hostPath volume."
 

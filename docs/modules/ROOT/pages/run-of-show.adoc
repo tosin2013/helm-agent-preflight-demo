@@ -63,8 +63,8 @@ Have the A1 command ready to submit the moment the session starts.
 
 |10–11
 |B
-|Open the pre-staged Argo CD Application. Show Degraded state.
-|"This chart merged without a qualification check, and the application is Degraded."
+|Open the pre-staged Argo CD Application. Health is Progressing, the Deployment is `0/1`, and `FailedCreate` names the SCC rejection.
+|"This chart merged without a qualification check. Argo CD applied it, and OpenShift refused the Pods."
 
 |11–12
 |B
@@ -128,7 +128,7 @@ Have the A1 command ready to submit the moment the session starts.
 
 |23–24
 |B
-|Return to opening Degraded clip alongside the before-merge decision point.
+|Return to the opening Progressing clip alongside the before-merge decision point.
 |"With preflight gating the change before merge, the broken chart never reaches Argo CD at all."
 |===
 

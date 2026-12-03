@@ -397,7 +397,7 @@ kind_stage() {
   printf '       --to   %s/charts/rbac-reader/wildcard \\\n' "$REPO_DIR"
   printf '       --release-name %s --namespace %s \\\n' "$release" "$ns"
   printf '       --kube-version 1.37 \\\n'
-  printf '       --policy-dir %s/policies/rego \\\n' "$HOME/helm-agent-preflight"
+  printf '       --policy-dir %s \\\n' "$(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego"
   printf '       --output-file %s/reports/a1.json || printf "Exit %%s\\n" $?\n' "$REPO_DIR"
 }
 
@@ -499,7 +499,7 @@ openshift_stage() {
 
   # Failure-staging step — requires explicit confirmation (or --yes flag)
   header "Failure Staging"
-  printf '\033[0;33mAbout to stage broken revision %s — this will make the Application Degraded.\033[0m\n' "$broken_sha"
+  printf '\033[0;33mAbout to stage broken revision %s — OpenShift will reject the Pods and Argo CD health will stay Progressing.\033[0m\n' "$broken_sha"
   if [[ "${YES:-false}" == "true" ]]; then
     info "Auto-confirming (--yes flag set)."
   else
@@ -527,7 +527,7 @@ openshift_stage() {
   printf '       --to   <local-broken-chart-path> \\\n'
   printf '       --release-name preflight-worker --namespace %s \\\n' "$demo_ns"
   printf '       --kube-version 1.37 \\\n'
-  printf '       --policy-dir %s/policies/rego \\\n' "$HOME/helm-agent-preflight"
+  printf '       --policy-dir %s \\\n' "$(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego"
   printf '       --output-file %s/reports/b1.json || printf "Exit %%s\\n" $?\n' "$REPO_DIR"
 }
 
@@ -588,7 +588,7 @@ openshift_reset() {
     warn "Last-good chart not found at $extract_dir/charts/worker. Pass --last-good-sha to re-extract, or re-run openshift stage."
   fi
 
-  ok "openshift reset complete — Application is Degraded at $broken_sha, working tree restored."
+  ok "openshift reset complete — Application is Progressing at $broken_sha (SCC blocking Pods), working tree restored."
 }
 
 # ---------------------------------------------------------------------------

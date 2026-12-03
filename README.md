@@ -102,7 +102,7 @@ Verify the live ClusterRole has explicit `pods` and `services` with read-only ve
 Open a terminal with `KUBECONFIG=/dev/null` and submit the first OpenCode prompt:
 
 ```bash
-KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- \
+KUBECONFIG=/dev/null opencode run --file "$SKILL" -- \
   "Run helm preflight upgrade with --from charts/rbac-reader/good \
    --to charts/rbac-reader/wildcard --release-name preflight-kind \
    --namespace preflight-kind --kube-version 1.37 \
@@ -119,7 +119,7 @@ The agent proposes restoring explicit `apiGroups: [""]`, `resources: ["pods","se
 ### Requalify (OpenCode — A2)
 
 ```bash
-KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- \
+KUBECONFIG=/dev/null opencode run --file "$SKILL" -- \
   "Rerun helm preflight upgrade with --from charts/rbac-reader/good \
    --to charts/rbac-reader/fixed --release-name preflight-kind \
    --namespace preflight-kind --kube-version 1.37 \
@@ -162,14 +162,14 @@ bash scripts/deploy-demo.sh openshift stage \
   --broken-sha 1a53494
 ```
 
-The script applies the AppProject and Application, waits for Healthy at the last-good SHA, extracts the last-good chart locally to `/tmp/preflight-demo/last-good/charts/worker`, then (after a confirmation prompt) advances to the broken SHA and waits for Degraded. SCC rejection events are printed at the end.
+The script applies the AppProject and Application, waits for Healthy at the last-good SHA, extracts the last-good chart locally to `/tmp/preflight-demo/last-good/charts/worker`, then (after a confirmation prompt) advances to the broken SHA. Argo CD health stays Progressing because the SCC rejects the Pods before they are created. `FailedCreate` events are printed at the end.
 
-The demo opens here — Application is Degraded, SCC rejected replacement Pods.
+The demo opens here — Application is Progressing, the Deployment is `0/1`, and the SCC rejected replacement Pods.
 
 ### Qualify (OpenCode — B1)
 
 ```bash
-KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- \
+KUBECONFIG=/dev/null opencode run --file "$SKILL" -- \
   "Run helm preflight upgrade with --from /tmp/preflight-demo/last-good/charts/worker \
    --to charts/worker --release-name preflight-worker \
    --namespace preflight-gitops-demo --kube-version 1.37 \
@@ -198,7 +198,7 @@ Expected: exit 0, PASS, both findings `pre_existing: true`. This shows the gate 
 ### Requalify (OpenCode — B2)
 
 ```bash
-KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- \
+KUBECONFIG=/dev/null opencode run --file "$SKILL" -- \
   "Rerun helm preflight upgrade with --from /tmp/preflight-demo/last-good/charts/worker \
    --to charts/worker --release-name preflight-worker \
    --namespace preflight-gitops-demo --kube-version 1.37 \
@@ -240,7 +240,7 @@ bash scripts/deploy-demo.sh openshift reset \
   --broken-sha 1a53494
 ```
 
-Restores the Degraded opening state for another run.
+Restores the Progressing opening state for another run.
 
 ## Timed run-of-show (24 minutes, combined)
 
@@ -253,7 +253,7 @@ Restores the Degraded opening state for another run.
 | 05–07 | A | Submit A2 rerun; PASS with 1 modified ClusterRole |
 | 07–08 | A | Run `kind deliver`; show Helm history and live ClusterRole |
 | 08–10 | A | Place A2 report beside live role; explain `no_deployment_occurred: true` |
-| 10–11 | B | Open pre-staged Degraded Application |
+| 10–11 | B | Open pre-staged Application: Progressing, Deployment `0/1` |
 | 11–12 | B | Show SCC rejection event in Argo resource tree |
 | 12–13 | B | Show last-good vs broken Git diff (privileged + hostPath) |
 | 13–15 | B | Submit B1 OpenCode prompt; exit 2 and BLOCK appear |
@@ -263,7 +263,7 @@ Restores the Degraded opening state for another run.
 | 19–20 | B | Commit fixed chart; run `openshift deliver` |
 | 20–22 | B | Watch Argo sync → Healthy; show Ready Pod |
 | 22–23 | B | Show B1 BLOCK, B2 PASS, and fixed SHA side by side |
-| 23–24 | B | Return to Degraded opening clip; explain the before-merge gate |
+| 23–24 | B | Return to the Progressing opening clip; explain the before-merge gate |
 
 ## Speaker notes
 
@@ -283,7 +283,7 @@ Restores the Degraded opening state for another run.
 
 **After B2 PASS:** "I approved the edit and preflight passed the corrected chart. This is the exact chart Argo will render after I approve the Git change."
 
-**After openshift deliver:** "Argo shows Healthy on the fixed commit. The same Application that showed Degraded at the opening is now running the corrected revision. With preflight gating the change before merge, the broken chart never reaches Argo CD at all."
+**After openshift deliver:** "Argo shows Healthy on the fixed commit. The same Application that was Progressing with no Ready Pod at the opening is now running the corrected revision. With preflight gating the change before merge, the broken chart never reaches Argo CD at all."
 
 ## Qualification reference
 
@@ -320,7 +320,7 @@ For Track B: `RELEASE_NAME=preflight-worker`, `TARGET_NAMESPACE=preflight-gitops
 ## Known gaps (verify in rehearsal)
 
 - **Worker image SCC**: `registry.access.redhat.com/ubi9/nginx-122:latest` must be digest-pinned and verified against the actual restricted SCC in `preflight-gitops-demo` before staging.
-- **Argo CD sync timing**: `Synced` and `Degraded` may not appear simultaneously. Wait for `FailedCreate` events before claiming Degraded state.
+- **Argo CD health**: the broken revision stays `Progressing` with sync `Synced`. Wait for `FailedCreate` events and a `0/1` Deployment. Do not wait for `Degraded`.
 - **OpenCode provider**: Verify the presenter's configured model can invoke `helm preflight upgrade` via the skill before the demo day.
 - **gitops/application.yaml**: Replace `REPLACE_WITH_FULL_DEMO_COMMIT_SHA` with `c6b90e3` before running `openshift stage`.
 

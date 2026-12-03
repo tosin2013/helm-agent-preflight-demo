@@ -287,20 +287,20 @@ Two separate pieces of evidence for the same decision."
 
 ---
 
-## Track B opening — Degraded
+## Track B opening — Pods refused
 
 The Application was synced to a broken revision *without a qualification check*.
 
 - Argo CD applied the Deployment ✓
 - OpenShift's restricted SCC refused to create replacement Pods ✗
-- Result: stalled rollout, `FailedCreate` events, **Degraded**
+- Result: health stays **Progressing**, Deployment `0/1`, `FailedCreate` events
 
 The broken revision added two settings the worker never needed:
 - `privileged: true` → WORK-001
 - `hostPath` volume → WORK-005
 
 <!-- 
-Speaker: "This chart merged without a qualification check, and the application is Degraded."
+Speaker: "This chart merged without a qualification check. Argo CD applied it, and OpenShift refused the Pods."
 -->
 
 ---

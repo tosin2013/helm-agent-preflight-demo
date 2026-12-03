@@ -21,7 +21,7 @@ You will see `KUBECONFIG=/dev/null` in every OpenCode command in these walkthrou
 
 [source,bash]
 ----
-KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- "..."
+KUBECONFIG=/dev/null opencode run --file "$SKILL" -- "..."
 ----
 
 This is intentional.

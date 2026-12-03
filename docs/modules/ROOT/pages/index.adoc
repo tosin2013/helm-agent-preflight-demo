@@ -43,7 +43,7 @@ xref:walkthrough-kind.adoc[Run Track A →]
 *Track B — OpenShift + Argo CD*
 
 Incident + Delivery chain.
-Start with a Degraded GitOps application.
+Start with a GitOps application whose Pods OpenShift will not run.
 See how qualification evidence ties the fix to the delivered revision.
 
 xref:walkthrough-openshift.adoc[Run Track B →]

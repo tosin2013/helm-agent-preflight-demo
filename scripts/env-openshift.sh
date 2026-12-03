@@ -21,7 +21,10 @@ export SKILL="$(helm env HELM_PLUGINS)/helm-agent-preflight/skills/helm-prefligh
 export POLICY_DIR="$(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego"
 export DEMO_NS="${DEMO_NS:-preflight-gitops-demo}"
 export ARGO_NS="${ARGO_NS:-openshift-gitops}"
-export RELEASE="${RELEASE:-preflight-worker}"
+# A combined session may already have exported Track A's release name.
+if [[ -z "${RELEASE:-}" || "${RELEASE}" == "preflight-kind" ]]; then
+  export RELEASE="preflight-worker"
+fi
 export KUBE_VERSION="${KUBE_VERSION:-1.37}"
 export LAST_GOOD_SHA="${LAST_GOOD_SHA:-c6b90e3}"
 export BROKEN_SHA="${BROKEN_SHA:-1a53494}"

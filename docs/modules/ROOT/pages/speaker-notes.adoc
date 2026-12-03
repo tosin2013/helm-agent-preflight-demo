@@ -12,7 +12,7 @@ Arrive with:
 * `KUBECONFIG` set to the kind context for Track A, with a separate presenter terminal for OpenShift
 * The A1 command ready to paste — the first screen is the terminal, not slides
 * `kind-preflight-demo` cluster staged (run `kind stage` and verify the live ClusterRole)
-* `preflight-gitops-demo` Application in Degraded state at SHA `e891844`
+* `preflight-gitops-demo` Application Progressing at SHA `1a53494`, with `FailedCreate` events
 
 == Track A — kind
 
@@ -81,13 +81,14 @@ Two independent pieces of evidence for the same decision."
 
 == Track B — OpenShift + Argo CD
 
-=== Minutes 10–11: Opening Degraded state
+=== Minutes 10–11: Opening blocked rollout
 
 *What to say:* "This chart merged without a qualification check.
 Argo CD applied the Deployment, then OpenShift refused to create its Pods."
 
-*Watch for:* Application health shows Degraded.
-If `Synced` is also shown, clarify: "Argo applied the manifest — sync succeeded — but the Pods never became Ready."
+*Watch for:* Application health shows Progressing, and the Deployment is `0/1`.
+Sync can already be `Synced`. Clarify: "Argo applied the manifest — sync succeeded — but the Pods never became Ready."
+Do not wait for health to become Degraded. The restricted SCC rejects the Pod before that deadline.
 
 === Minutes 11–12: SCC rejection evidence
 
@@ -161,5 +162,5 @@ Three separate pieces of evidence for the same decision."
 *What to say:* "With preflight gating the change before merge, the broken chart never reaches Argo CD at all.
 That opening failure is what happens without the gate."
 
-*Action:* Return to the opening Degraded screenshot or clip.
-End on the contrast: Degraded without the gate, Healthy with it.
+*Action:* Return to the opening screenshot or clip: Progressing, no Ready Pod.
+End on the contrast: Pods refused without the gate, Healthy with it.

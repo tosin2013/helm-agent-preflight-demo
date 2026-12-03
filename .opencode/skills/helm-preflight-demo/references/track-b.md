@@ -19,9 +19,9 @@ bash scripts/deploy-demo.sh openshift stage \
 ```
 Script: applies AppProject + Application at last-good SHA, waits for Healthy,
 extracts last-good chart to `/tmp/preflight-demo/last-good/charts/worker`,
-then (after presenter confirmation) advances to broken SHA and waits for Degraded.
+then (after presenter confirmation) advances to broken SHA and waits for Progressing.
 
-Expected opening state: Application Degraded, `FailedCreate` events in `preflight-gitops-demo` namespace.
+Expected opening state: Application Progressing, Deployment `0/1`, `FailedCreate` events in `preflight-gitops-demo` namespace.
 
 Show the SCC rejection:
 ```bash
@@ -121,4 +121,4 @@ bash scripts/deploy-demo.sh openshift reset \
   --context "$OCP_CONTEXT" \
   --broken-sha "$BROKEN_SHA"
 ```
-Expected: Application Degraded at `$BROKEN_SHA`. Opening state restored.
+Expected: Application Progressing at `$BROKEN_SHA`, Pods refused by the SCC. Opening state restored.

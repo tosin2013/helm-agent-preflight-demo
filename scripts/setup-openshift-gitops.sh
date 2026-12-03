@@ -15,8 +15,8 @@
 # After this script succeeds, run:
 #   bash scripts/deploy-demo.sh openshift stage \
 #     --context <oc-context> \
-#     --last-good-sha 29e4a8e \
-#     --broken-sha e891844
+#     --last-good-sha c6b90e3 \
+#     --broken-sha 1a53494
 
 set -euo pipefail
 
@@ -155,5 +155,5 @@ ok "OpenShift GitOps is ready."
 printf '\nNext step — stage the demo opening state:\n'
 printf '\n  bash scripts/deploy-demo.sh openshift stage \\\n'
 printf '    --context %s \\\n' "$CTX"
-printf '    --last-good-sha 29e4a8e \\\n'
-printf '    --broken-sha e891844\n\n'
+printf '    --last-good-sha c6b90e3 \\\n'
+printf '    --broken-sha 1a53494\n\n'

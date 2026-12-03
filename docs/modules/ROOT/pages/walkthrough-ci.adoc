@@ -229,11 +229,11 @@ Expected output:
 
 ----
 NAME                      SUCCEEDED   REASON      STARTTIME   COMPLETIONTIME
-preflight-block-xxxxx     False       Failed      ...         ...
+preflight-block-xxxxx     False       StepFailed  ...         ...
 preflight-pass-xxxxx      True        Succeeded   ...         ...
 ----
 
-`False/Failed` on the BLOCK run is correct — the pipeline stopped because the gate
+`False/StepFailed` on the BLOCK run is correct — the pipeline stopped because the gate
 caught the wildcard escalation.
 `True/Succeeded` on the PASS run confirms a clean upgrade passes through without blocking.
 

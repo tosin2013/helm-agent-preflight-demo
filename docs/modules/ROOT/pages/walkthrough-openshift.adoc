@@ -160,7 +160,7 @@ Both are introduced by the candidate and absent from the baseline, so both will 
 
 [source,bash]
 ----
-KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- \
+KUBECONFIG=/dev/null opencode run --file "$SKILL" -- \
   "Run helm preflight upgrade with these exact flags:
    --from /tmp/preflight-demo/last-good/charts/worker
    --to charts/worker
@@ -276,7 +276,7 @@ The script uses an exact string match — it will refuse to patch if the file do
 
 [source,bash]
 ----
-KUBECONFIG=/dev/null opencode run --agent plan --file "$SKILL" -- \
+KUBECONFIG=/dev/null opencode run --file "$SKILL" -- \
   "Rerun helm preflight upgrade with these exact flags:
    --from /tmp/preflight-demo/last-good/charts/worker
    --to charts/worker

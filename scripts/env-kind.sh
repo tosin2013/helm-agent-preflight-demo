@@ -14,7 +14,10 @@
 export SKILL="$(helm env HELM_PLUGINS)/helm-agent-preflight/skills/helm-preflight/SKILL.md"
 export POLICY_DIR="$(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego"
 export KUBECONTEXT="${KUBECONTEXT:-kind-preflight-demo}"
-export RELEASE="${RELEASE:-preflight-kind}"
+# A combined session may already have exported Track B's release name.
+if [[ -z "${RELEASE:-}" || "${RELEASE}" == "preflight-worker" ]]; then
+  export RELEASE="preflight-kind"
+fi
 export NAMESPACE="${NAMESPACE:-preflight-kind}"
 export KUBE_VERSION="${KUBE_VERSION:-1.37}"
 
