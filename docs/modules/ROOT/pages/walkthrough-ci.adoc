@@ -14,7 +14,17 @@ The fix was to remove the `create` verbs.
 Artifact Hub saw no problem; there were no image CVEs.
 The regression shipped.
 
-A diff-based qualification gate would have caught it: `pre_existing: false` on the new verb, verdict BLOCK, before the chart reached any registry.
+[IMPORTANT]
+====
+The *shipped* policies (RBAC-001, RBAC-002) check for wildcard escalations (`"*"` in resources or verbs).
+The real cert-manager regression used scoped `create` verbs on specific named resources — no wildcards.
+The existing rules would have *missed* it.
+
+The gap and a proposed RBAC-003 policy that closes it are documented at the bottom of this page in
+<<_what_pattern_b_reveals_about_the_policy_gap>>.
+A diff-based gate with the right policy *would* catch this class of regression.
+The worked example below uses wildcard fixtures to demonstrate the tool mechanics; Pattern B on real charts surfaces the policy gap.
+====
 
 == A worked example — the cert-manager regression in miniature
 

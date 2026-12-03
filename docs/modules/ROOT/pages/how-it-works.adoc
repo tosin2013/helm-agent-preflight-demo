@@ -177,7 +177,9 @@ Every report includes three fields that constitute the audit trail:
 |Field |What it proves
 
 |`fingerprint`
-|A cryptographic identifier for this specific run — this exact pair of charts, this exact tool version, this exact timestamp.
+|A SHA-256 digest over selected report fields and the input chart hashes.
+The timestamp is stored separately and is not included in the hash.
+The fingerprint is not cryptographically signed — it is deterministic given the same inputs, not a PKI-backed attestation.
 The deliver script verifies that the chart on disk matches the chart the fingerprint was computed over.
 Include this in your deployment record.
 

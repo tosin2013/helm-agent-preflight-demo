@@ -88,7 +88,7 @@ Not because the chart is safe, but because the gate measures regressions, not ab
 |===
 
 Every other tool in this space scans absolute state.
-None produce a tamper-evident report that ties the qualified artifact to the delivered artifact via SHA-256 hash chain.
+None produce a machine-verifiable report that ties the qualified artifact to the delivered artifact via a deterministic fingerprint.
 The fingerprint is what links "we checked it" to "we deployed it."
 
 == The numbers — these are not contrived scenarios
@@ -210,7 +210,7 @@ Preflight in a CI pipeline closes this:
 ----
 
 If the report is BLOCK, the release is blocked.
-The fingerprinted report becomes a release artifact — a tamper-evident record that the chart was qualified before publication.
+The fingerprinted report becomes a release artifact — a reproducible qualification record that the chart was checked before publication.
 
 This is the dogfood case: the same gate the demo shows for Helm upgrades applies to the chart authoring and release workflow.
 The upstream `helm-agent-preflight` plugin runs this check on its own chart releases.
@@ -226,8 +226,10 @@ Both leave paper trails that are inconsistent and hard to verify.
 
 The preflight report is machine-verifiable audit evidence:
 
-* The `fingerprint` field is a SHA-256 digest over the input chart hashes, the tool version, and the timestamp.
-  An auditor can take that fingerprint, provide the same two chart directories and tool version, and produce an identical fingerprint — proving that the exact chart that was qualified is the chart that was delivered.
+* The `fingerprint` field is a SHA-256 digest over selected report fields and the input chart hashes.
+  The timestamp is stored separately and is not part of the fingerprint computation.
+  The fingerprint is not cryptographically signed — it is a deterministic hash, not a PKI-backed attestation.
+  An auditor can take that fingerprint, provide the same two chart directories and tool version, and produce an identical fingerprint — confirming that the chart that was qualified matches what was delivered.
 * The `run_metadata.no_deployment_occurred: true` field is a hard guarantee written by the tool.
   It is not a note in a ticket. It is a field the tool sets only after completing its pipeline without touching a cluster.
 * The `evidence.completeness: COMPLETE` field confirms all checks ran — nothing was skipped, nothing was inconclusive.
@@ -240,7 +242,9 @@ This turns a human approval process into a machine-verifiable evidence chain —
 
 == Kubernetes version compatibility
 
-`helm preflight upgrade` uses the `--kube-version` flag to validate chart resources against a specific Kubernetes API schema — offline, before any cluster is touched.
+`helm preflight upgrade` passes `--kube-version` to Helm's template engine capabilities, which filters the available Kubernetes API versions for schema validation — offline, before any cluster is touched.
+This is _not_ admission validation: the tool does not enforce admission webhooks, OPA policies, or any cluster-side constraint.
+It validates that the chart renders without unknown API versions at the specified Kubernetes release.
 
 This matters in two scenarios:
 

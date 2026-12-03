@@ -14,6 +14,37 @@ https://tosin2013.github.io/helm-agent-preflight-demo/presentation/index.html[Vi
 [.cta-sub]
 Two walkthroughs · AI-assisted qualification · 24 minutes combined
 
+== Try it without a cluster or AI assistant
+
+Install the plugin (Helm v3.8+ required), clone this repo, and run a two-chart smoke test in under two minutes:
+
+[source,bash]
+----
+# 1. Install plugin (v0.1.1)
+helm plugin install https://github.com/tosin2013/helm-agent-preflight
+
+# 2. Clone demo repo for the example charts
+git clone https://github.com/tosin2013/helm-agent-preflight-demo
+cd helm-agent-preflight-demo
+
+# 3. Run the smoke test — no cluster, no AI
+export POLICY_DIR="$(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego"
+preflight_exit=0
+helm preflight upgrade \
+  --from examples/chart-release/v1.4 \
+  --to   examples/chart-release/v1.5 \
+  --release-name smoke \
+  --namespace default \
+  --kube-version 1.37 \
+  --policy-dir "$POLICY_DIR" \
+  --output-file /tmp/smoke.json || preflight_exit=$?
+printf 'Exit %s\n' "$preflight_exit"
+jq '{verdict, findings: (.security_findings | length)}' /tmp/smoke.json
+----
+
+Expected: `Exit 2`, `"verdict": "BLOCK"`, `"findings": 2`.
+The reference report is at `reports/c1.json` in this repo — compare your output against it.
+
 [NOTE]
 ====
 *Wondering why this tool exists when you already have conftest and admission controllers?*

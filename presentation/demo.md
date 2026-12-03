@@ -305,26 +305,42 @@ Speaker: "This chart merged without a qualification check. Argo CD applied it, a
 
 ---
 
+## Three qualifications — one concept
+
+| Baseline (`--from`) | Candidate (`--to`) | Verdict | Key signal |
+|---|---|---|---|
+| `last-good` c6b90e3 | `broken` 1a53494 | **BLOCK** | WORK-001, WORK-005 — `pre_existing: false` |
+| `broken` 1a53494 | `broken` 1a53494 | **PASS** | Both `pre_existing: true` — gate does not fire |
+| `last-good` c6b90e3 | `fixed` HEAD | **PASS** | 0 findings — `no_deployment: true` |
+
+The baseline determines what counts as new. Use the wrong baseline, get a meaningless verdict.
+
+<!--
+Speaker: "Three runs. Same tool, same policy. The baseline is the only variable that changes the verdict."
+-->
+
+---
+
 <!-- class: block -->
 
 ## B1 — BLOCK (Track B)
 
-```
+<pre>
 Exit 2
 {
-  "verdict": "BLOCK",
-  "findings": [
-    { "rule_id": "WORK-001", "pre_existing": false },
-    { "rule_id": "WORK-005", "pre_existing": false }
+  <span class="kw">"verdict"</span>:  <span class="err">"BLOCK"</span>,
+  <span class="kw">"findings"</span>: [
+    { <span class="kw">"rule_id"</span>: <span class="val">"WORK-001"</span>, <span class="kw">"pre_existing"</span>: <span class="err">false</span> },
+    { <span class="kw">"rule_id"</span>: <span class="val">"WORK-005"</span>, <span class="kw">"pre_existing"</span>: <span class="err">false</span> }
   ],
-  "evidence": "COMPLETE"
+  <span class="kw">"evidence"</span>: <span class="val">"COMPLETE"</span>
 }
-```
+</pre>
 
-Baseline: last-known-Healthy revision. Candidate: the chart Argo received.
+Baseline: last-known-Healthy revision (`c6b90e3`). Candidate: the chart Argo received (`1a53494`).
 
-<!-- 
-Speaker: "Preflight names two new violations in the chart that GitOps received."
+<!--
+Speaker: "Preflight names two new violations in the chart that GitOps received. Both pre_existing: false — the candidate introduced them."
 -->
 
 ---
@@ -333,20 +349,22 @@ Speaker: "Preflight names two new violations in the chart that GitOps received."
 
 Using the **broken** chart as its own baseline:
 
-```
-Exit 0  { "verdict": "PASS",
-  "findings": [
-    { "rule_id": "WORK-001", "pre_existing": true },
-    { "rule_id": "WORK-005", "pre_existing": true }
+<pre>
+Exit 0
+{
+  <span class="kw">"verdict"</span>: <span class="ok">"PASS"</span>,
+  <span class="kw">"findings"</span>: [
+    { <span class="kw">"rule_id"</span>: <span class="val">"WORK-001"</span>, <span class="kw">"pre_existing"</span>: <span class="ok">true</span> },
+    { <span class="kw">"rule_id"</span>: <span class="val">"WORK-005"</span>, <span class="kw">"pre_existing"</span>: <span class="ok">true</span> }
   ]
 }
-```
+</pre>
 
-PASS — both violations are pre-existing. The gate never fires.
+PASS — both violations are pre-existing. **The gate never fires.**
 
 **Freeze the last-good revision as `--from`.** The baseline determines what counts as new.
 
-<!-- 
+<!--
 Speaker: "If I baseline against the broken chart, both violations are already present — no block.
 This is why choosing the right baseline matters."
 -->
@@ -359,16 +377,16 @@ This is why choosing the right baseline matters."
 
 Fix removes `privileged: true` and the hostPath volume/mount. `DEMO_REVISION=v2` stays.
 
-```
+<pre>
 Exit 0
 {
-  "verdict": "PASS",
-  "diff": { "modified_count": 1 },
-  "findings": 0,
-  "evidence": "COMPLETE",
-  "no_deployment": true
+  <span class="kw">"verdict"</span>:         <span class="ok">"PASS"</span>,
+  <span class="kw">"diff"</span>:            { <span class="kw">"modified_count"</span>: <span class="val">1</span> },
+  <span class="kw">"findings"</span>:        <span class="val">0</span>,
+  <span class="kw">"evidence"</span>:        <span class="ok">"COMPLETE"</span>,
+  <span class="kw">"no_deployment"</span>:   <span class="ok">true</span>
 }
-```
+</pre>
 
 Same last-good baseline. Corrected candidate, not yet published.
 
