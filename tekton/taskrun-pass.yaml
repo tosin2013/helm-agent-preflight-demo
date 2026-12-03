@@ -1,0 +1,32 @@
+apiVersion: tekton.dev/v1
+kind: TaskRun
+metadata:
+  generateName: preflight-pass-
+  namespace: preflight-gitops-demo
+  labels:
+    demo: helm-preflight
+    track: ci
+    expected: pass
+  annotations:
+    description: >
+      Qualifies chart-release v1.4 -> v1.4 (same chart both sides).
+      No diff means no new violations. Expected verdict: PASS. TaskRun SUCCEEDS.
+spec:
+  taskRef:
+    name: helm-preflight
+  params:
+    - name: from-chart
+      value: examples/chart-release/v1.4
+    - name: to-chart
+      value: examples/chart-release/v1.4
+    - name: release-name
+      value: preflight-ci-pass
+    - name: namespace
+      value: preflight-gitops-demo
+    - name: kube-version
+      value: "1.37"
+    - name: expected-verdict
+      value: PASS
+  workspaces:
+    - name: report
+      emptyDir: {}

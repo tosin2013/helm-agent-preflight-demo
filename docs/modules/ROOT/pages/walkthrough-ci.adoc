@@ -122,9 +122,130 @@ that drives Tracks A and B.
 The SKILL.md is what makes these prompts reproducible: it constrains the AI to run
 the tool and report its verdict, never to infer by reading chart YAML.
 
-=== Pattern A — CI adoption (one-time setup)
+=== Pattern A — Live Tekton run on OpenShift
 
-Send this to your AI assistant:
+==== Why not GitHub Actions?
+
+GitHub Actions is the natural CI runtime for public chart repos.
+It works well when you have an external runner and are willing to store cluster
+credentials as repository secrets.
+In a live demo it has a trust gap: the AI generates workflow YAML but nothing runs —
+the audience sees unverified text, not evidence.
+
+==== Why not kind?
+
+The kind cluster used in Track A is designed for offline, laptop-local qualification.
+Adding the OpenShift Pipelines operator to kind defeats that value proposition.
+GitHub Actions is the right CI story for the kind/Helm-community audience.
+
+==== Why Tekton on OpenShift?
+
+For the enterprise OpenShift audience, OpenShift Pipelines (Tekton) is already
+the platform CI runtime — no external runner or repo secrets required.
+More importantly, a `TaskRun` is a Kubernetes object: it has a persistent log,
+a verifiable exit code, and a namespace you can audit with `oc`.
+The audience can inspect it themselves without leaving the cluster.
+
+This is the same cluster used in Track B — the qualification gate and the GitOps
+delivery pipeline live on the same platform, closing the full loop:
+
+[source]
+----
+helm preflight upgrade (offline gate)
+   ↓ PASS
+Tekton TaskRun (CI evidence)
+   ↓ Succeeded
+Argo CD sync (GitOps delivery)
+   ↓ Healthy
+Running pod
+----
+
+==== Prerequisites
+
+Run once before this walkthrough step:
+
+[source,bash]
+----
+bash scripts/setup-openshift-pipelines.sh --context "$OCP_CONTEXT"
+----
+
+This installs the OpenShift Pipelines operator, waits for all Tekton pods to be
+Running, and applies the `helm-preflight` Task to the demo namespace.
+
+==== Environment variables
+
+[source,bash]
+----
+export OCP_CONTEXT="<your-ocp-context>"    # same context used in Track B
+export DEMO_NS="preflight-gitops-demo"
+----
+
+==== Step — Run the CI qualification gate live
+
+[source,bash]
+----
+bash scripts/deploy-demo.sh ci run --context "$OCP_CONTEXT"
+----
+
+This creates two TaskRuns against the chart-release example pairs in this repo:
+
+[cols="1,2,1,1",options="header"]
+|===
+|TaskRun |Chart pair |Expected verdict |TaskRun result
+
+|`preflight-block-*`
+|`examples/chart-release/v1.4` → `v1.5` (wildcards introduced)
+|BLOCK
+|FAILED (exit 2 — gate working)
+
+|`preflight-pass-*`
+|`examples/chart-release/v1.4` → `v1.4` (no diff)
+|PASS
+|SUCCEEDED (exit 0)
+|===
+
+The script streams logs live.
+When it completes, verify with:
+
+[source,bash]
+----
+oc --context "$OCP_CONTEXT" get taskrun -n "$DEMO_NS" -l demo=helm-preflight
+----
+
+Expected output:
+
+----
+NAME                      SUCCEEDED   REASON      STARTTIME   COMPLETIONTIME
+preflight-block-xxxxx     False       Failed      ...         ...
+preflight-pass-xxxxx      True        Succeeded   ...         ...
+----
+
+`False/Failed` on the BLOCK run is correct — the pipeline stopped because the gate
+caught the wildcard escalation.
+`True/Succeeded` on the PASS run confirms a clean upgrade passes through without blocking.
+
+[NOTE]
+====
+The `FAILED` status on the BLOCK TaskRun is intentional and expected.
+In a real pipeline, this is the TaskRun that stops delivery before the broken
+chart reaches a registry or a cluster.
+The exit code 2 from `helm preflight upgrade` is what Tekton treats as failure —
+the same exit code the tool uses to signal BLOCK in Tracks A and B.
+====
+
+==== Reset
+
+[source,bash]
+----
+bash scripts/deploy-demo.sh ci reset --context "$OCP_CONTEXT"
+----
+
+Removes all demo TaskRuns from the namespace so the walkthrough can be repeated.
+
+==== Pattern A — AI-assisted CI adoption (Helm / GitHub Actions audience)
+
+For chart maintainers on GitHub Actions rather than OpenShift Pipelines,
+send this to your AI assistant:
 
 ----
 Look at how helm-agent-preflight qualifies its own chart releases using
@@ -143,13 +264,11 @@ Do this once — after that the CI runs automatically on every PR.
 
 [IMPORTANT]
 ====
-*If presenting Pattern A live:* the AI generates YAML — it does not run it.
-Validate the generated workflow before the demo by running it in your repo
-or comparing it against the GitHub Actions template in this walkthrough.
-An AI-generated flag or path typo will only surface at run time.
-For a demo where you need a verified result, show the upstream
+The AI generates YAML — it does not run it.
+For a demo where you need verified evidence, show the upstream
 https://github.com/tosin2013/helm-agent-preflight[helm-agent-preflight CI run]
-as evidence instead — the tool qualifies its own charts on every PR.
+as proof — the tool qualifies its own charts on every PR — or use the live
+Tekton run above instead.
 ====
 
 === Pattern B — CVE triage (reusable for any new disclosure)

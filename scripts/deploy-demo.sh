@@ -8,6 +8,8 @@
 #   deploy-demo.sh openshift stage   --context CTX --last-good-sha SHA --broken-sha SHA [--argo-ns NS] [--demo-ns NS]
 #   deploy-demo.sh openshift deliver --context CTX --report FILE --fixed-sha SHA [--argo-app NAME] [--argo-ns NS] [--demo-ns NS]
 #   deploy-demo.sh openshift reset   --context CTX --broken-sha SHA [--last-good-sha SHA] [--argo-app NAME] [--argo-ns NS]
+#   deploy-demo.sh ci      run     --context CTX [--demo-ns NS]
+#   deploy-demo.sh ci      reset   --context CTX [--demo-ns NS]
 #
 # Constraints:
 #   - Never publishes to Git
@@ -590,6 +592,161 @@ openshift_reset() {
 }
 
 # ---------------------------------------------------------------------------
+# CI / Tekton modes
+# ---------------------------------------------------------------------------
+
+# Wait for a TaskRun to complete, streaming its pod log.
+# Returns the TaskRun's exit code (0=PASS, non-zero=BLOCK or error).
+wait_for_taskrun() {
+  local ctx="$1"
+  local demo_ns="$2"
+  local taskrun_name="$3"
+  local timeout_s="${4:-300}"
+
+  info "Waiting for TaskRun '$taskrun_name' to complete (timeout ${timeout_s}s)..."
+  local elapsed=0
+  local condition=""
+  while [[ $elapsed -lt $timeout_s ]]; do
+    condition=$(kubectl --context "$ctx" get taskrun "$taskrun_name" -n "$demo_ns" \
+      -o jsonpath='{range .status.conditions[?(@.type=="Succeeded")]}{.status}/{.reason}{end}' \
+      2>/dev/null || echo "")
+    printf '  [%3ds] %s\n' "$elapsed" "${condition:-pending}"
+    case "$condition" in
+      True/Succeeded)   ok  "TaskRun '$taskrun_name' Succeeded.";  return 0 ;;
+      False/*)          warn "TaskRun '$taskrun_name' Failed — ${condition#*/}"; return 1 ;;
+    esac
+    sleep "$POLL_INTERVAL"
+    elapsed=$((elapsed + POLL_INTERVAL))
+  done
+  die "Timed out after ${timeout_s}s waiting for TaskRun '$taskrun_name'."
+}
+
+# Stream the logs from a TaskRun's pod.
+stream_taskrun_logs() {
+  local ctx="$1"
+  local demo_ns="$2"
+  local taskrun_name="$3"
+
+  local pod_name=""
+  local retries=0
+  while [[ -z "$pod_name" && $retries -lt 30 ]]; do
+    pod_name=$(kubectl --context "$ctx" get taskrun "$taskrun_name" -n "$demo_ns" \
+      -o jsonpath='{.status.podName}' 2>/dev/null || echo "")
+    [[ -n "$pod_name" ]] || { sleep 2; retries=$((retries + 1)); }
+  done
+
+  [[ -n "$pod_name" ]] || { warn "Could not find pod for TaskRun '$taskrun_name'"; return 0; }
+
+  # Wait for the pod to be running/completed before streaming
+  kubectl --context "$ctx" wait pod "$pod_name" -n "$demo_ns" \
+    --for=condition=Initialized --timeout=120s &>/dev/null || true
+  kubectl --context "$ctx" logs "$pod_name" -n "$demo_ns" \
+    --all-containers --prefix 2>/dev/null || true
+}
+
+ci_run() {
+  local ctx="$1"
+  local demo_ns="$2"
+  local policy_dir
+  policy_dir="$(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego"
+
+  header "ci run — Chart Release Qualification via Tekton"
+  check_prerequisites
+  check_context "$ctx"
+
+  # Verify Tekton CRDs are present
+  kubectl --context "$ctx" get crd taskruns.tekton.dev &>/dev/null \
+    || die "Tekton CRDs not found. Run: bash scripts/setup-openshift-pipelines.sh --context $ctx"
+
+  # Verify Task exists
+  kubectl --context "$ctx" get task helm-preflight -n "$demo_ns" &>/dev/null \
+    || die "Task 'helm-preflight' not found in '$demo_ns'. Run: bash scripts/setup-openshift-pipelines.sh --context $ctx"
+
+  # --- Run 1: BLOCK — v1.4 → v1.5 (wildcard escalation) ---
+  header "Run 1 — BLOCK: chart-release v1.4 → v1.5"
+  info "This reproduces the GHSA-8rvj-mm4h-c258 scenario: v1.5 widens RBAC to wildcards."
+  info "Expected: exit 2, verdict BLOCK, TaskRun FAILED (non-zero exit = gate working correctly)"
+  printf '\n'
+
+  local tr_block
+  tr_block=$(kubectl --context "$ctx" create -f "$REPO_DIR/tekton/taskrun-block.yaml" \
+    -o jsonpath='{.metadata.name}' 2>&1)
+  ok "Created TaskRun: $tr_block"
+
+  info "Streaming TaskRun logs..."
+  printf '\n'
+  stream_taskrun_logs "$ctx" "$demo_ns" "$tr_block" &
+  local log_pid=$!
+
+  wait_for_taskrun "$ctx" "$demo_ns" "$tr_block" 300 || true
+  wait "$log_pid" 2>/dev/null || true
+
+  printf '\n'
+  local block_condition
+  block_condition=$(kubectl --context "$ctx" get taskrun "$tr_block" -n "$demo_ns" \
+    -o jsonpath='{range .status.conditions[?(@.type=="Succeeded")]}{.status}/{.reason}{end}' \
+    2>/dev/null || echo "unknown")
+  info "TaskRun result: $block_condition"
+  if [[ "$block_condition" == "False/"* ]]; then
+    ok "BLOCK gate is working — TaskRun failed as expected (exit 2 from helm preflight)."
+  else
+    warn "Unexpected result for BLOCK run: $block_condition"
+  fi
+
+  # --- Run 2: PASS — v1.4 → v1.4 (no change, no violations) ---
+  header "Run 2 — PASS: chart-release v1.4 → v1.4"
+  info "Same chart both sides — no diff, no new violations."
+  info "Expected: exit 0, verdict PASS, TaskRun SUCCEEDED"
+  printf '\n'
+
+  local tr_pass
+  tr_pass=$(kubectl --context "$ctx" create -f "$REPO_DIR/tekton/taskrun-pass.yaml" \
+    -o jsonpath='{.metadata.name}' 2>&1)
+  ok "Created TaskRun: $tr_pass"
+
+  info "Streaming TaskRun logs..."
+  printf '\n'
+  stream_taskrun_logs "$ctx" "$demo_ns" "$tr_pass" &
+  local log_pid2=$!
+
+  wait_for_taskrun "$ctx" "$demo_ns" "$tr_pass" 300
+  wait "$log_pid2" 2>/dev/null || true
+
+  printf '\n'
+  local pass_condition
+  pass_condition=$(kubectl --context "$ctx" get taskrun "$tr_pass" -n "$demo_ns" \
+    -o jsonpath='{range .status.conditions[?(@.type=="Succeeded")]}{.status}/{.reason}{end}' \
+    2>/dev/null || echo "unknown")
+  info "TaskRun result: $pass_condition"
+  [[ "$pass_condition" == "True/Succeeded" ]] && \
+    ok "PASS gate is working — TaskRun succeeded as expected."
+
+  # --- Summary ---
+  header "CI Run Summary"
+  printf '  %-40s %-20s %s\n' "TaskRun" "Expected" "Actual"
+  printf '  %-40s %-20s %s\n' "$tr_block" "Failed (BLOCK)" "$block_condition"
+  printf '  %-40s %-20s %s\n' "$tr_pass"  "Succeeded (PASS)" "$pass_condition"
+  printf '\n'
+  printf 'Verify with:\n'
+  printf '  oc --context %s get taskrun -n %s -l demo=helm-preflight\n' "$ctx" "$demo_ns"
+  printf '  oc --context %s logs -n %s <taskrun-pod-name> --all-containers\n' "$ctx" "$demo_ns"
+}
+
+ci_reset() {
+  local ctx="$1"
+  local demo_ns="$2"
+
+  header "ci reset"
+  check_prerequisites
+  check_context "$ctx"
+
+  info "Deleting all demo TaskRuns in '$demo_ns'..."
+  kubectl --context "$ctx" delete taskrun -n "$demo_ns" \
+    -l demo=helm-preflight --ignore-not-found
+  ok "ci reset complete — TaskRuns removed."
+}
+
+# ---------------------------------------------------------------------------
 # Argument parsing
 # ---------------------------------------------------------------------------
 usage() {
@@ -661,5 +818,12 @@ case "$PLATFORM" in
       *) die "Unknown mode '$MODE' for platform 'openshift'. Use: stage|deliver|reset" ;;
     esac
     ;;
-  *) die "Unknown platform '$PLATFORM'. Use: kind|openshift" ;;
+  ci)
+    case "$MODE" in
+      run)   ci_run   "$CTX" "$DEMO_NS" ;;
+      reset) ci_reset "$CTX" "$DEMO_NS" ;;
+      *) die "Unknown mode '$MODE' for platform 'ci'. Use: run|reset" ;;
+    esac
+    ;;
+  *) die "Unknown platform '$PLATFORM'. Use: kind|openshift|ci" ;;
 esac

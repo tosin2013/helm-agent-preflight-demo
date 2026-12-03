@@ -1,0 +1,142 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: helm-preflight
+  namespace: preflight-gitops-demo
+  annotations:
+    description: >
+      Runs helm preflight upgrade offline (KUBECONFIG=/dev/null) to qualify a Helm
+      chart upgrade against a security policy set. Exits 0 on PASS, 2 on BLOCK.
+      A BLOCK exit fails the TaskRun — this is the gate working correctly.
+      Uses a single step so installed tools are available throughout.
+spec:
+  params:
+    - name: repo-url
+      type: string
+      default: "https://github.com/tosin2013/helm-agent-preflight-demo.git"
+      description: Git URL of the demo repo containing the chart examples
+    - name: repo-ref
+      type: string
+      default: "main"
+      description: Branch or SHA to clone
+    - name: from-chart
+      type: string
+      description: Repo-relative path to the baseline chart directory
+    - name: to-chart
+      type: string
+      description: Repo-relative path to the candidate chart directory
+    - name: release-name
+      type: string
+    - name: namespace
+      type: string
+    - name: kube-version
+      type: string
+      default: "1.37"
+    - name: expected-verdict
+      type: string
+      default: "PASS"
+      description: "PASS or BLOCK — printed in the summary for the presenter"
+
+  workspaces:
+    - name: report
+      description: Output directory for the JSON qualification report
+
+  steps:
+    - name: qualify
+      image: registry.access.redhat.com/ubi9/ubi:latest
+      env:
+        - name: KUBECONFIG
+          value: "/dev/null"
+        - name: HOME
+          value: "/tekton/home"
+      script: |
+        #!/usr/bin/env bash
+        set -euo pipefail
+
+        REPORT="$(workspaces.report.path)/preflight.json"
+        WORKDIR="/tekton/home/repo"
+
+        # --- Install dependencies ---
+        echo "=== Installing tools ==="
+        dnf install -y git tar gzip jq --quiet   # curl-minimal already on UBI9
+
+        # Helm
+        curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 \
+          | HELM_INSTALL_DIR=/usr/local/bin bash
+        echo "helm $(helm version --short)"
+
+        # Conftest (required by helm-preflight plugin)
+        CONFTEST_VERSION="0.71.1"
+        curl -fsSL \
+          "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz" \
+          | tar -xz -C /usr/local/bin conftest
+        echo "conftest $(conftest --version)"
+
+        # helm-agent-preflight plugin — manual install bypasses the install hook
+        # (hook uses a relative CWD that doesn't work reliably in containers)
+        PLUGIN_VERSION="0.1.1"
+        PLUGIN_DIR="$(helm env HELM_PLUGINS)/helm-agent-preflight"
+        mkdir -p "$PLUGIN_DIR/bin" "$PLUGIN_DIR/policies/rego"
+
+        git clone --depth 1 --quiet \
+          https://github.com/tosin2013/helm-agent-preflight /tmp/plugin-src
+
+        cp /tmp/plugin-src/plugin.yaml "$PLUGIN_DIR/"
+        cp -r /tmp/plugin-src/policies/. "$PLUGIN_DIR/policies/"
+
+        curl -fsSL \
+          "https://github.com/tosin2013/helm-agent-preflight/releases/download/v${PLUGIN_VERSION}/preflight-linux-amd64" \
+          -o "$PLUGIN_DIR/bin/preflight-linux-amd64"
+        chmod +x "$PLUGIN_DIR/bin/preflight-linux-amd64"
+        echo "helm-preflight plugin v${PLUGIN_VERSION} installed"
+
+        # --- Clone demo repo to get chart examples ---
+        echo ""
+        echo "=== Cloning repo $(params.repo-url) @ $(params.repo-ref) ==="
+        git clone --depth 1 --branch "$(params.repo-ref)" \
+          "$(params.repo-url)" "$WORKDIR"
+
+        # --- Run qualification ---
+        POLICY_DIR="$(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego"
+        FROM="$WORKDIR/$(params.from-chart)"
+        TO="$WORKDIR/$(params.to-chart)"
+
+        echo ""
+        echo "=== helm preflight upgrade (offline — KUBECONFIG=/dev/null) ==="
+        echo "  From:    $(params.from-chart)"
+        echo "  To:      $(params.to-chart)"
+        echo "  Release: $(params.release-name)"
+        echo "  NS:      $(params.namespace)"
+        echo ""
+
+        preflight_exit=0
+        helm preflight upgrade \
+          --from "$FROM" \
+          --to   "$TO" \
+          --release-name "$(params.release-name)" \
+          --namespace    "$(params.namespace)" \
+          --kube-version "$(params.kube-version)" \
+          --policy-dir   "$POLICY_DIR" \
+          --output-file  "$REPORT" || preflight_exit=$?
+
+        echo ""
+        echo "=== Qualification Report ==="
+        jq '{verdict,
+             fingerprint,
+             findings: [.security_findings[] | {rule_id, object: .object.name, pre_existing}],
+             diff: (.diff_summary | {added_count, modified_count, removed_count}),
+             evidence: .evidence.completeness,
+             no_deployment: .run_metadata.no_deployment_occurred}' "$REPORT"
+
+        echo ""
+        ACTUAL=$(jq -r '.verdict' "$REPORT")
+        echo "Exit code:        $preflight_exit"
+        echo "Verdict:          $ACTUAL"
+        echo "Expected verdict: $(params.expected-verdict)"
+        if [[ "$ACTUAL" == "$(params.expected-verdict)" ]]; then
+          echo "RESULT: verdict matches expected ✓"
+        else
+          echo "RESULT: verdict mismatch — got $ACTUAL, expected $(params.expected-verdict)"
+        fi
+
+        exit "$preflight_exit"

@@ -1,0 +1,33 @@
+apiVersion: tekton.dev/v1
+kind: TaskRun
+metadata:
+  generateName: preflight-block-
+  namespace: preflight-gitops-demo
+  labels:
+    demo: helm-preflight
+    track: ci
+    expected: block
+  annotations:
+    description: >
+      Qualifies chart-release v1.4 -> v1.5 (the GHSA-8rvj-mm4h-c258 scenario).
+      v1.5 widens all RBAC rules to wildcards. Expected verdict: BLOCK.
+      TaskRun FAILS (exit 2) — this is correct behaviour, not an error.
+spec:
+  taskRef:
+    name: helm-preflight
+  params:
+    - name: from-chart
+      value: examples/chart-release/v1.4
+    - name: to-chart
+      value: examples/chart-release/v1.5
+    - name: release-name
+      value: preflight-ci-block
+    - name: namespace
+      value: preflight-gitops-demo
+    - name: kube-version
+      value: "1.37"
+    - name: expected-verdict
+      value: BLOCK
+  workspaces:
+    - name: report
+      emptyDir: {}
