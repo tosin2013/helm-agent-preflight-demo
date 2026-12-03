@@ -191,13 +191,55 @@ argocd_is_configured() {
 
 # Print rich application status via argocd CLI (operation result + resource tree).
 # Falls back silently if argocd is not configured.
+# Print rich ArgoCD application status extracted from the Application CR via kubectl.
+# Works without the argocd CLI — extracts operation result, sync revision, health
+# message, and resource-level status from the CR's .status fields.
+# Falls back to argocd CLI if configured (port-forward or working login).
 argo_show_status() {
   local app_name="$1"
+  local ctx="${2:-}"
+  local argo_ns="${3:-openshift-gitops}"
+
   if argocd_is_configured 2>/dev/null; then
     printf '\n\033[1;37m=== ArgoCD Application Status ===\033[0m\n'
     argocd app get "$app_name" --show-operation 2>/dev/null || true
     printf '\n'
+    return 0
   fi
+
+  # kubectl fallback — extract the same info from the Application CR
+  if [[ -z "$ctx" ]]; then return 0; fi
+  printf '\n\033[1;37m=== ArgoCD Application Status ===\033[0m\n'
+
+  # Operation result
+  local op_phase op_message sync_rev
+  op_phase=$(kubectl --context "$ctx" get application "$app_name" -n "$argo_ns" \
+    -o jsonpath='{.status.operationState.phase}' 2>/dev/null || echo "unknown")
+  op_message=$(kubectl --context "$ctx" get application "$app_name" -n "$argo_ns" \
+    -o jsonpath='{.status.operationState.message}' 2>/dev/null || echo "")
+  sync_rev=$(kubectl --context "$ctx" get application "$app_name" -n "$argo_ns" \
+    -o jsonpath='{.status.sync.revision}' 2>/dev/null || echo "unknown")
+  printf '  Operation phase:  %s\n' "$op_phase"
+  printf '  Sync revision:    %s\n' "$sync_rev"
+  [[ -n "$op_message" ]] && printf '  Operation message: %s\n' "$op_message"
+
+  # Health + sync summary
+  local health sync
+  health=$(kubectl --context "$ctx" get application "$app_name" -n "$argo_ns" \
+    -o jsonpath='{.status.health.status}' 2>/dev/null || echo "unknown")
+  sync=$(kubectl --context "$ctx" get application "$app_name" -n "$argo_ns" \
+    -o jsonpath='{.status.sync.status}' 2>/dev/null || echo "unknown")
+  printf '  Health status:    %s\n' "$health"
+  printf '  Sync status:      %s\n' "$sync"
+
+  # Per-resource breakdown from .status.resources[]
+  printf '\n  %-8s %-20s %-36s %-12s %-12s\n' "GROUP" "KIND" "NAME" "SYNC" "HEALTH"
+  kubectl --context "$ctx" get application "$app_name" -n "$argo_ns" \
+    -o jsonpath='{range .status.resources[*]}{.group}{"\t"}{.kind}{"\t"}{.name}{"\t"}{.status}{"\t"}{.health.status}{"\n"}{end}' \
+    2>/dev/null | while IFS=$'\t' read -r group kind name status health_r; do
+      printf '  %-8s %-20s %-36s %-12s %-12s\n' "$group" "$kind" "$name" "$status" "${health_r:-—}"
+    done
+  printf '\n'
 }
 
 # Print per-resource sync and health detail from the ArgoCD resource tree.
@@ -240,7 +282,7 @@ wait_for_argo_health() {
     printf '  [%3ds] health=%s\n' "$elapsed" "$current_health"
     if [[ "$current_health" == "$target_health" ]]; then
       ok "Application '$app_name' is $target_health."
-      argo_show_status "$app_name"
+      argo_show_status "$app_name" "$ctx" "$argo_ns"
       return 0
     fi
     sleep "$POLL_INTERVAL"
@@ -270,7 +312,7 @@ wait_for_argo_broken() {
     printf '  [%3ds] health=%s sync=%s\n' "$elapsed" "$current_health" "$current_sync"
     if [[ "$current_health" == "Degraded" ]]; then
       ok "Application '$app_name' is Degraded (broken revision applied)."
-      argo_show_status "$app_name"
+      argo_show_status "$app_name" "$ctx" "$argo_ns"
       return 0
     fi
     # SCC blocks pods at admission — ArgoCD stays Progressing with sync=Synced
@@ -278,7 +320,7 @@ wait_for_argo_broken() {
       ok "Application '$app_name' is Progressing+Synced — broken revision applied, SCC blocking pods at admission."
       # Show full resource detail so an AI assistant reading this output can explain
       # exactly which resource is blocked and why (SCC FailedCreate on the Deployment RS)
-      argo_show_status "$app_name"
+      argo_show_status "$app_name" "$ctx" "$argo_ns"
       return 0
     fi
     sleep "$POLL_INTERVAL"
