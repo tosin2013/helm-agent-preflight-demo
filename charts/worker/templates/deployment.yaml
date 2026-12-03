@@ -24,11 +24,8 @@ spec:
             - name: DEMO_REVISION
               value: "v2"
           securityContext:
-            privileged: true
-          volumeMounts:
-            - name: host-data
-              mountPath: /host-data
-      volumes:
-        - name: host-data
-          hostPath:
-            path: /tmp/demo-data
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
