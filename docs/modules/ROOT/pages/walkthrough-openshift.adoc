@@ -51,42 +51,21 @@ If any check fails, re-run `setup-openshift-gitops.sh`.
 
 == Environment variables
 
-Set these once before starting.
-Replace `<your-ocp-context>` with your actual kubeconfig context name (run `kubectl config get-contexts` to find it).
+Source this once before starting — it sets and verifies all required variables:
 
 [source,bash]
 ----
-export SKILL="$(helm env HELM_PLUGINS)/helm-agent-preflight/skills/helm-preflight/SKILL.md"
-export POLICY_DIR="$(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego"
-export OCP_CONTEXT="<your-ocp-context>"    # e.g. admin/api-ocp-example-com:6443/admin
-export DEMO_NS="preflight-gitops-demo"
-export ARGO_NS="openshift-gitops"
-export RELEASE="preflight-worker"
-export KUBE_VERSION="1.37"
-export LAST_GOOD_SHA="c6b90e3"
-export BROKEN_SHA="1a53494"
+source scripts/env-openshift.sh
 ----
 
-Find your context name:
+If `OCP_CONTEXT` is not already set, the script lists available contexts and prompts you to pick one.
+It then checks that the plugin, cluster, and Argo CD namespace are reachable before you run any step.
 
-[source,bash]
-----
-kubectl config get-contexts
-# or if logged in with oc:
-oc config current-context
-----
-
-Verify prerequisites:
-
-[source,bash]
-----
-ls "$SKILL" && echo "SKILL OK"
-ls "$POLICY_DIR" && echo "POLICY_DIR OK"
-kubectl --context "$OCP_CONTEXT" cluster-info && echo "cluster OK"
-kubectl --context "$OCP_CONTEXT" get namespace "$ARGO_NS" && echo "Argo CD namespace OK"
-kubectl --context "$OCP_CONTEXT" get namespace "$DEMO_NS" || \
-  oc --context "$OCP_CONTEXT" new-project "$DEMO_NS"
-----
+[TIP]
+====
+To set the context non-interactively:
+`OCP_CONTEXT="admin/api-ocp-example-com:6443/admin" source scripts/env-openshift.sh`
+====
 
 == Step 1 — Stage the demo opening state
 
@@ -338,6 +317,16 @@ git push origin main
 export FIXED_SHA=$(git rev-parse HEAD)
 echo "Fixed SHA: $FIXED_SHA"
 ----
+
+[NOTE]
+====
+*Demo shortcut:* this walkthrough pushes directly to `main` for speed.
+In a production GitOps workflow the corrected chart would go through a pull request.
+The B2 qualification would be generated in the PR pipeline (e.g. a Tekton Task — see the CI walkthrough),
+the PR would be reviewed and merged, and the deliver step would be triggered post-merge using the merge commit SHA.
+The hash chain is identical either way: the deliver script verifies that the chart on disk matches the pushed SHA
+before it touches Argo CD.
+====
 
 [source,bash]
 ----

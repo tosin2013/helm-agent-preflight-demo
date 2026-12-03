@@ -6,27 +6,21 @@ Complete xref:prerequisites.adoc[Prerequisites] first, then run every command be
 
 == Environment variables
 
-Set these once before starting.
-Every command below uses them literally.
+Source this once before starting — it sets and verifies all required variables:
 
 [source,bash]
 ----
-export SKILL="$(helm env HELM_PLUGINS)/helm-agent-preflight/skills/helm-preflight/SKILL.md"
-export POLICY_DIR="$(helm env HELM_PLUGINS)/helm-agent-preflight/policies/rego"
-export KUBECONTEXT="kind-preflight-demo"
-export RELEASE="preflight-kind"
-export NAMESPACE="preflight-kind"
-export KUBE_VERSION="1.37"
+source scripts/env-kind.sh
 ----
 
-Verify:
+This sets `SKILL`, `POLICY_DIR`, `KUBECONTEXT`, `RELEASE`, `NAMESPACE`, and `KUBE_VERSION`,
+then checks that the plugin and kind context are reachable before you run any step.
 
-[source,bash]
-----
-ls "$SKILL" && echo "SKILL OK"
-ls "$POLICY_DIR" && echo "POLICY_DIR OK"
-kubectl config get-contexts "$KUBECONTEXT" && echo "context OK"
-----
+[TIP]
+====
+To override any default (e.g. a different context name), set the variable before sourcing:
+`KUBECONTEXT=my-cluster source scripts/env-kind.sh`
+====
 
 == Step 1 — Stage the cluster
 

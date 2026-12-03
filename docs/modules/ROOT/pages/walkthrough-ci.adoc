@@ -233,6 +233,36 @@ The exit code 2 from `helm preflight upgrade` is what Tekton treats as failure �
 the same exit code the tool uses to signal BLOCK in Tracks A and B.
 ====
 
+==== Evidence and authorization records
+
+The preflight JSON report and the Tekton TaskRun are complementary records, not duplicates:
+
+[cols="1,2,2",options="header"]
+|===
+|Record |Proves |Where to find it
+
+|Preflight JSON report (`reports/c1.json`)
+|*What* was compared — chart pair, fingerprint, verdict, findings, evidence completeness
+|Git repo (committed as artifact) or TaskRun workspace
+
+|Tekton TaskRun (`oc get taskrun -n preflight-gitops-demo`)
+|*Who* ran it and *when* — service account, namespace, start/completion timestamp
+|OpenShift cluster (`oc get taskrun <name> -o yaml`)
+|===
+
+For SOC 2 or change-management purposes, the TaskRun metadata is the authorization record
+(who triggered the pipeline), and the preflight report is the evidence record (what was verified).
+The fingerprint field links them: the same fingerprint that appears in the report must be
+recorded in the deployment log alongside the TaskRun name.
+
+[NOTE]
+====
+*Air-gapped clusters:* the Task's `repo-url` param can point to an internal Git mirror.
+The binary download (`preflight-linux-amd64`) would need to come from an internal artifact
+repository. Update the `curl` URL in `tekton/task-preflight.yaml` to your internal mirror
+before running `setup-openshift-pipelines.sh`.
+====
+
 ==== Reset
 
 [source,bash]
