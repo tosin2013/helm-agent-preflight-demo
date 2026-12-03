@@ -235,7 +235,16 @@ aside.nav,
   border: 1px solid var(--border-soft);
   border-left-width: 3px;
   margin: 1.4em 0;
+  /* overflow: visible so code blocks inside can scroll horizontally;
+     border-radius clipping applied to the inner table instead */
+  overflow: visible;
+}
+
+/* Re-apply rounding to the inner table so corners look correct */
+.doc .admonitionblock > table {
+  border-radius: var(--radius);
   overflow: hidden;
+  width: 100%;
 }
 
 .doc .admonitionblock td.icon {
@@ -253,6 +262,14 @@ aside.nav,
   font-size: 0.9em;
   color: var(--ocean);
   vertical-align: top;
+  /* Allow wide content to scroll rather than clip */
+  overflow-x: auto;
+}
+
+/* Code blocks inside admonitions: scroll, don't clip */
+.doc .admonitionblock td.content pre {
+  overflow-x: auto;
+  max-width: 100%;
 }
 
 .doc .admonitionblock.note   { background: #FFF8EE; border-left-color: var(--eye); }
