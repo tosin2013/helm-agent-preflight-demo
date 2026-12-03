@@ -164,9 +164,9 @@ verify_chart_content_matches_git() {
   local fixed_sha="$2"
   local chart_path_in_repo="$3"
 
-  local tmpdir
+  local tmpdir=""
   tmpdir=$(mktemp -d /tmp/preflight-git-verify-XXXXXX)
-  trap 'rm -rf "$tmpdir"' RETURN
+  trap '[[ -n "${tmpdir:-}" ]] && rm -rf "$tmpdir"' RETURN
 
   info "Extracting $fixed_sha:$chart_path_in_repo for content comparison..."
   git -C "$REPO_DIR" archive "$fixed_sha" "$chart_path_in_repo" | tar -x -C "$tmpdir"
@@ -204,6 +204,40 @@ wait_for_argo_health() {
     elapsed=$((elapsed + POLL_INTERVAL))
   done
   die "Timed out after ${timeout_s}s waiting for '$app_name' to reach $target_health (last: $current_health)."
+}
+
+# Wait for a broken (SCC-rejecting) revision to be visible in ArgoCD.
+# ArgoCD health stays "Progressing" when SCC blocks pods at admission —
+# ProgressDeadlineExceeded never fires because no Pod objects are created.
+# Accept either Degraded (timeout fires) or Progressing+Synced (SCC blocks).
+wait_for_argo_broken() {
+  local ctx="$1"
+  local argo_ns="$2"
+  local app_name="$3"
+  local timeout_s="$4"
+
+  info "Waiting for Application '$app_name' to reach broken state (Degraded or Progressing+Synced, timeout ${timeout_s}s)..."
+  local elapsed=0
+  while [[ $elapsed -lt $timeout_s ]]; do
+    local current_health current_sync
+    current_health=$(kubectl --context "$ctx" get application "$app_name" \
+      -n "$argo_ns" -o jsonpath='{.status.health.status}' 2>/dev/null || echo "Unknown")
+    current_sync=$(kubectl --context "$ctx" get application "$app_name" \
+      -n "$argo_ns" -o jsonpath='{.status.sync.status}' 2>/dev/null || echo "Unknown")
+    printf '  [%3ds] health=%s sync=%s\n' "$elapsed" "$current_health" "$current_sync"
+    if [[ "$current_health" == "Degraded" ]]; then
+      ok "Application '$app_name' is Degraded (broken revision applied)."
+      return 0
+    fi
+    # SCC blocks pods at admission — ArgoCD stays Progressing with sync=Synced
+    if [[ "$current_health" == "Progressing" && "$current_sync" == "Synced" ]]; then
+      ok "Application '$app_name' is Progressing+Synced — broken revision applied, SCC blocking pods at admission."
+      return 0
+    fi
+    sleep "$POLL_INTERVAL"
+    elapsed=$((elapsed + POLL_INTERVAL))
+  done
+  die "Timed out after ${timeout_s}s waiting for '$app_name' to reach broken state (last: health=$current_health sync=$current_sync)."
 }
 
 argo_sync() {
@@ -337,9 +371,8 @@ openshift_stage() {
   kubectl --context "$ctx" apply -f "$app_yaml"
   rm -f "$app_yaml"
 
-  # Trigger initial sync to last-good
-  kubectl --context "$ctx" annotate application "$OCP_ARGO_APP" -n "$argo_ns" \
-    --overwrite "argocd.argoproj.io/refresh=normal"
+  # Trigger initial sync to last-good (refresh=normal only re-fetches repo; argo_sync triggers the actual sync)
+  argo_sync "$ctx" "$argo_ns" "$OCP_ARGO_APP" "$last_good_sha"
 
   wait_for_argo_health "$ctx" "$argo_ns" "$OCP_ARGO_APP" "Healthy" 300
 
@@ -368,7 +401,7 @@ openshift_stage() {
   fi
 
   argo_sync "$ctx" "$argo_ns" "$OCP_ARGO_APP" "$broken_sha"
-  wait_for_argo_health "$ctx" "$argo_ns" "$OCP_ARGO_APP" "Degraded" 300
+  wait_for_argo_broken "$ctx" "$argo_ns" "$OCP_ARGO_APP" 300
 
   header "SCC Rejection Events"
   kubectl --context "$ctx" get events -n "$demo_ns" \
@@ -432,7 +465,7 @@ openshift_reset() {
 
   info "Restoring demo opening state: broken SHA $broken_sha"
   argo_sync "$ctx" "$argo_ns" "$argo_app" "$broken_sha"
-  wait_for_argo_health "$ctx" "$argo_ns" "$argo_app" "Degraded" 300
+  wait_for_argo_broken "$ctx" "$argo_ns" "$argo_app" 300
 
   info "Restoring charts/worker working tree to $broken_sha..."
   git -C "$REPO_DIR" checkout "$broken_sha" -- charts/worker/
