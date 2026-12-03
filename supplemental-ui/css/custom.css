@@ -235,26 +235,16 @@ aside.nav,
   border: 1px solid var(--border-soft);
   border-left-width: 3px;
   margin: 1.4em 0;
-  /* overflow: visible so code blocks inside can scroll horizontally;
-     border-radius clipping applied to the inner table instead */
+  /* The callout badge is translated halfway above this box. */
   overflow: visible;
 }
 
-/* Re-apply rounding to the inner table so corners look correct */
+/* Do not clip the badge. .doc table sets overflow:hidden for data tables;
+   this rule is more specific and keeps the admonition table open. */
 .doc .admonitionblock > table {
   border-radius: var(--radius);
-  overflow: hidden;
+  overflow: visible;
   width: 100%;
-}
-
-.doc .admonitionblock td.icon {
-  padding: 0.9em 1em;
-  font-family: var(--mono);
-  font-size: 0.72em;
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  white-space: nowrap;
-  vertical-align: top;
 }
 
 .doc .admonitionblock td.content {
@@ -262,8 +252,9 @@ aside.nav,
   font-size: 0.9em;
   color: var(--ocean);
   vertical-align: top;
-  /* Allow wide content to scroll rather than clip */
-  overflow-x: auto;
+  /* overflow-x:auto would force overflow-y to auto and clip the badge
+     and the copy control. Scroll wide code on the pre instead. */
+  overflow: visible;
 }
 
 /* Code blocks inside admonitions: scroll, don't clip */
